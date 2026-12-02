@@ -53,12 +53,13 @@ public static class LibraryActions
     /// <summary>Öffnet den MKV-Editor für den Film eines Titels; sagt dem Nutzer, warum es nicht geht (offline, keine MKV).</summary>
     public static void EditMovie(IShell shell, long titleId)
     {
-        if (shell.Services.Model.VideosOf(titleId).FirstOrDefault() is not { } video)
+        var videos = shell.Services.Model.VideosOf(titleId);
+        if (videos.Count == 0)
         {
             shell.ShowMessage("Zu diesem Titel gibt es keine Videodatei.", isError: true);
             return;
         }
-        EditVideo(shell, video);
+        EditVideo(shell, shell.Services.Model.BestVersion(videos)); // liegt der Film mehrfach vor, nimmt der Editor eine erreichbare Datei
     }
 
     public static void EditVideo(IShell shell, VideoRow video)
@@ -124,6 +125,61 @@ public static class LibraryActions
     public static bool RemoveVideo(IShell shell, VideoRow video) =>
         Remove(shell, $"Die Datei „{Path.GetFileName(video.RelPath)}“", () => shell.Services.Db.RemoveVideos(new[] { video.VideoId }));
 
+    /// <summary>Macht eine Datei zur Standardversion ihres Films oder ihrer Folge (<paramref name="on"/>) oder nimmt die Markierung zurück.</summary>
+    public static void SetPreferredVersion(IShell shell, VideoRow video, bool on)
+    {
+        var db = shell.Services.Db;
+        try
+        {
+            if (on) db.SetPreferredVersion(video.VideoId);
+            else db.ClearPreferredVersion(video.VideoId);
+        }
+        catch (InvalidOperationException ex)
+        {
+            shell.ShowMessage(ex.Message, isError: true);
+            return;
+        }
+        shell.Services.Model.ReloadPreferredVersions();
+    }
+
+    /// <summary>
+    /// Stellt einen Eintrag, dessen Datei nicht erreichbar ist (abgesteckte Platte, verschobene oder umbenannte Datei), auf eine erreichbare Datei um:
+    /// <paramref name="stale"/> behält Titel, Fortschritt und Einstellungen und zeigt danach auf die Datei von <paramref name="reachable"/>, deren Eintrag verschwindet.
+    /// Die Dateien auf der Festplatte bleiben unberührt.
+    /// </summary>
+    /// <returns>true, wenn zusammengelegt wurde.</returns>
+    public static bool RelinkVersion(IShell shell, VideoRow stale, VideoRow reachable)
+    {
+        var model = shell.Services.Model;
+        var fingerprints = model.Db.GetFingerprints();
+        var sizes = model.Db.GetFileSizes();
+        var identical = fingerprints.TryGetValue(stale.FileId, out var a) && fingerprints.TryGetValue(reachable.FileId, out var b) && a == b
+                        && sizes.GetValueOrDefault(stale.FileId) == sizes.GetValueOrDefault(reachable.FileId);
+        var loses = model.Db.GetPlayback(reachable.VideoId) is not null;
+
+        var question = $"„{Path.GetFileName(stale.RelPath)}“ (nicht erreichbar) auf „{Path.GetFileName(reachable.RelPath)}“ umstellen?\n\n" +
+                       "• Der Eintrag behält Titel, Fortschritt, Untertitel- und Bildeinstellungen und zeigt danach auf die erreichbare Datei.\n" +
+                       $"• Der Eintrag der erreichbaren Datei verschwindet{(loses ? ", samt seinem eigenen Fortschritt" : "")}.\n" +
+                       "• Dateien auf der Festplatte bleiben unberührt.\n" +
+                       (identical ? "• Beide Dateien haben denselben Inhalt." : "• Achtung: Die Dateien sind nicht nachweislich identisch (anderer Inhalt oder noch nicht verglichen). Bei einer anderen Fassung passt der Fortschritt womöglich nicht.");
+        if (!shell.Confirm("Einträge zusammenlegen?", question, "Zusammenlegen", danger: !identical)) return false;
+
+        try
+        {
+            shell.Services.Db.RelinkVideo(stale.VideoId, reachable.VideoId);
+        }
+        catch (InvalidOperationException ex)
+        {
+            shell.ShowMessage(ex.Message, isError: true);
+            model.Reload();
+            return false;
+        }
+        model.Artwork.PruneOrphans();
+        model.Reload();
+        shell.ShowMessage($"„{Path.GetFileName(stale.RelPath)}“ zeigt jetzt auf die erreichbare Datei.");
+        return true;
+    }
+
     /// <summary>
     /// Nimmt Musiktitel (einen Titel oder ein ganzes Album) nach Rückfrage aus der Bibliothek; die Dateien auf der Festplatte bleiben unberührt.
     /// Läuft einer der Titel gerade, spielt er weiter. Die Musik wird neu gelesen und die offene Musik-Seite baut sich selbst neu auf.
@@ -134,11 +190,11 @@ public static class LibraryActions
     {
         if (tracks.Count == 0) throw new ArgumentException("Es gibt keine Titel zum Entfernen.", nameof(tracks));
 
-        var question = $"{what} aus dem Mediacenter entfernen?\n\n" +
+        var question = $"{what} aus Yunamii Cinema entfernen?\n\n" +
                        "• Die Dateien auf der Festplatte bleiben unverändert, es wird nichts gelöscht.\n" +
                        "• Eigene Namen und Künstler, Favoriten und Plätze in Playlists dazu gehen verloren.\n" +
                        "• „Neu scannen“ nimmt sie nicht wieder auf. Zurückholen: Laufwerke → „Entfernte Einträge wieder aufnehmen“.";
-        if (!shell.Confirm("Aus dem Mediacenter entfernen?", question, "Entfernen", danger: true)) return false;
+        if (!shell.Confirm("Aus Yunamii Cinema entfernen?", question, "Entfernen", danger: true)) return false;
 
         int removed;
         try
@@ -152,17 +208,17 @@ public static class LibraryActions
             return false;
         }
         shell.Services.Model.ReloadMusic();
-        shell.ShowMessage($"{removed} Titel aus dem Mediacenter entfernt, auf der Festplatte unverändert.");
+        shell.ShowMessage($"{removed} Titel aus Yunamii Cinema entfernt, auf der Festplatte unverändert.");
         return true;
     }
 
     private static bool Remove(IShell shell, string what, Func<int> remove)
     {
-        var question = $"{what} aus dem Mediacenter entfernen?\n\n" +
+        var question = $"{what} aus Yunamii Cinema entfernen?\n\n" +
                        "• Die Dateien auf der Festplatte bleiben unverändert, es wird nichts gelöscht.\n" +
                        "• Fortschritt, Poster und Einstellungen dazu gehen verloren.\n" +
                        "• „Neu scannen“ nimmt sie nicht wieder auf. Zurückholen: Laufwerke → „Entfernte Einträge wieder aufnehmen“.";
-        if (!shell.Confirm("Aus dem Mediacenter entfernen?", question, "Entfernen", danger: true)) return false;
+        if (!shell.Confirm("Aus Yunamii Cinema entfernen?", question, "Entfernen", danger: true)) return false;
 
         int removed;
         try
@@ -177,8 +233,8 @@ public static class LibraryActions
         shell.Services.Model.Artwork.PruneOrphans();
         shell.Services.Model.Reload();
         shell.ShowMessage(removed > 0
-            ? $"{removed} Datei{(removed == 1 ? "" : "en")} aus dem Mediacenter entfernt, auf der Festplatte unverändert."
-            : "Aus dem Mediacenter entfernt.");
+            ? $"{removed} Datei{(removed == 1 ? "" : "en")} aus Yunamii Cinema entfernt, auf der Festplatte unverändert."
+            : "Aus Yunamii Cinema entfernt.");
         return true;
     }
 
@@ -255,7 +311,7 @@ public static class LibraryActions
             menu.Insert(1, ("Zu Sammlung hinzufügen …", () => Pages.CollectionPickerPage.Show(shell, item.TitleId)));
             menu.Add(("Bearbeiten …", () => EditMovie(shell, item.TitleId)));
         }
-        menu.Add(("Aus Mediacenter entfernen …", () =>
+        menu.Add(("Aus Yunamii Cinema entfernen …", () =>
         {
             if (RemoveTitle(shell, item.TitleId)) shell.ReloadView();
         }));

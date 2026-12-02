@@ -43,7 +43,8 @@ public static class CastTracks
     /// <param name="audioStreamIndex">Gewählte Tonspur (ffmpeg-Streamnummer); null nimmt die Standardspur.</param>
     /// <param name="stored">Vom Nutzer hinzugefügte Untertitel (<see cref="SubtitleStore"/>); sie gehen bei der Wahl der Automatik vor.</param>
     /// <param name="sidecars">Dateien neben dem Video (<see cref="FindSidecars"/>).</param>
-    public static CastTrackSet Build(ProbeResult probe, int? audioStreamIndex, IReadOnlyList<string> stored, IReadOnlyList<string> sidecars, PlaybackPreferences preferences)
+    /// <param name="includeImageSubtitles">Auch Bilduntertitel aus der Datei (PGS, DVD) aufnehmen: Die Fernseh-App liest sie selbst aus der Datei, Google Cast kann sie nicht.</param>
+    public static CastTrackSet Build(ProbeResult probe, int? audioStreamIndex, IReadOnlyList<string> stored, IReadOnlyList<string> sidecars, PlaybackPreferences preferences, bool includeImageSubtitles = false)
     {
         var tracks = new List<MediaTrack>();
         var subtitles = new List<CastSubtitle>();
@@ -66,7 +67,7 @@ public static class CastTracks
             subtitles.Add(new CastSubtitle(track.Id, language?.Id ?? "und", track.Label, file, streamIndex));
         }
 
-        foreach (var s in probe.Streams.Where(s => s.Type == "subtitle" && SubtitleExtractor.IsText(s.Codec)))
+        foreach (var s in probe.Streams.Where(s => s.Type == "subtitle" && (includeImageSubtitles || SubtitleExtractor.IsText(s.Codec))))
         {
             Add(new MediaTrack(nextSubtitle++, "sub", s.Language, s.Title, s.Codec, s.IsDefault, s.IsForced, External: false, Selected: false, FfIndex: s.Index), null, s.Index);
         }

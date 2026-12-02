@@ -110,13 +110,13 @@ public static class BackupService
 
     private static BackupManifest ReadManifest(ZipArchive archive)
     {
-        var entry = archive.GetEntry(ManifestName) ?? throw new InvalidDataException("Das ist keine Sicherung des Mediacenters (backup.json fehlt).");
+        var entry = archive.GetEntry(ManifestName) ?? throw new InvalidDataException("Das ist keine Sicherung von Yunamii Cinema (backup.json fehlt).");
         using var stream = entry.Open();
         var manifest = JsonSerializer.Deserialize<BackupManifest>(stream) ?? throw new InvalidDataException("Der Kopf der Sicherung ist leer.");
         if (manifest.Format != FormatVersion)
             throw new InvalidDataException($"Die Sicherung hat Aufbau {manifest.Format}, diese Version kennt nur {FormatVersion}.");
         if (manifest.Schema > LibraryDb.CurrentSchema)
-            throw new InvalidDataException($"Die Sicherung stammt von einer neueren Version des Mediacenters (Datenbank-Schema {manifest.Schema}, diese Version versteht bis {LibraryDb.CurrentSchema}). Bitte erst die App aktualisieren.");
+            throw new InvalidDataException($"Die Sicherung stammt von einer neueren Version von Yunamii Cinema (Datenbank-Schema {manifest.Schema}, diese Version versteht bis {LibraryDb.CurrentSchema}). Bitte erst die App aktualisieren.");
         return manifest;
     }
 

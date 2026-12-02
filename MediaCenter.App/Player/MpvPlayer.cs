@@ -87,7 +87,7 @@ public sealed class MpvPlayer : IDisposable
         {
             args.AddRange(new[]
             {
-                "--no-video", "--force-window=no", "--audio-display=no", "--network-timeout=15", "--audio-client-name=Mediacenter",
+                "--no-video", "--force-window=no", "--audio-display=no", "--network-timeout=15", "--audio-client-name=Yunamii Cinema",
                 // Lückenlose Übergänge: der nächste Titel der Playlist wird schon geöffnet, das Audiogerät bleibt dazwischen offen.
                 "--gapless-audio=yes", "--prefetch-playlist=yes",
             });

@@ -94,9 +94,9 @@ public sealed class AlbumPage : UserControl
         tags.SetResourceReference(StyleProperty, "IconButton");
         System.Windows.Automation.AutomationProperties.SetName(tags, "Album-Tags in den Dateien ändern");
         tags.Click += (_, _) => TagEditorPage.ShowAlbum(_shell, _album.Key);
-        var remove = new Button { Content = RemoveGlyph, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Album aus dem Mediacenter entfernen (die Dateien bleiben)" };
+        var remove = new Button { Content = RemoveGlyph, Margin = new Thickness(8, 0, 0, 0), ToolTip = "Album aus Yunamii Cinema entfernen (die Dateien bleiben)" };
         remove.SetResourceReference(StyleProperty, "IconButton");
-        System.Windows.Automation.AutomationProperties.SetName(remove, "Album aus dem Mediacenter entfernen");
+        System.Windows.Automation.AutomationProperties.SetName(remove, "Album aus Yunamii Cinema entfernen");
         remove.Click += (_, _) => LibraryActions.RemoveTracks(_shell, _album.Tracks,
             $"Das Album „{_album.Title}“ mit {_album.Tracks.Count} Titel{(_album.Tracks.Count == 1 ? "" : "n")}");
         buttons.Children.Add(play);
@@ -169,7 +169,7 @@ public sealed class AlbumPage : UserControl
                     ("Zu Playlist hinzufügen …", () => PlaylistActions.ShowAddMenu(_shell, row!, new[] { track })),
                     ("Bearbeiten …", () => MusicRenamePage.ShowTrack(_shell, track.TrackId)),
                     ("Tags in der Datei ändern …", () => TagEditorPage.ShowTrack(_shell, track.TrackId)),
-                    ("Aus Mediacenter entfernen …", () => LibraryActions.RemoveTracks(_shell, new[] { track }, $"Den Titel „{track.Title}“")),
+                    ("Aus Yunamii Cinema entfernen …", () => LibraryActions.RemoveTracks(_shell, new[] { track }, $"Den Titel „{track.Title}“")),
                 });
             _list.Children.Add(row);
         }

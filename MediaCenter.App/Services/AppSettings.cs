@@ -107,6 +107,12 @@ public sealed class AppSettings
     /// <summary>true: im ganzen Heimnetz erreichbar; false: nur von diesem PC (zum Ausprobieren).</summary>
     public bool HomeServerLan { get; set; } = true;
 
+    /// <summary>Bei laufendem Heimnetz-Server legt das Schließen die App in den Infobereich, statt sie zu beenden.</summary>
+    public bool CloseToTray { get; set; } = true;
+
+    /// <summary>Der Hinweis, dass die App im Infobereich weiterläuft, wurde einmal gezeigt.</summary>
+    public bool TrayHintShown { get; set; }
+
     /// <summary>Sendepläne der Serien bei TVmaze abfragen (Kalender, Hinweis auf neue Folgen). Gesendet werden Serientitel und Jahr.</summary>
     public bool UpcomingEpisodes { get; set; } = true;
 

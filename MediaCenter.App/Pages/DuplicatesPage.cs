@@ -43,12 +43,12 @@ public sealed class DuplicatesPage : UserControl
         var model = _shell.Services.Model;
         var videos = model.VideosByTitle.Values.SelectMany(v => v).ToList();
         var sizes = model.Db.GetFileSizes();
-        var found = DuplicateFinder.Find(videos, model.Titles, sizes);
+        var found = DuplicateFinder.Find(videos, model.Titles, sizes, model.Db.GetFingerprints(), model.Inbox);
 
         var reclaimable = found.Sum(g => g.ReclaimableBytes);
         _summary.Text = found.Count == 0
             ? "Keine Duplikate gefunden."
-            : $"{found.Count} {(found.Count == 1 ? "Gruppe" : "Gruppen")}" + (reclaimable > 0 ? $" · bis zu {FormatSize(reclaimable)} frei, wenn jeweils nur die größte Datei bleibt" : "");
+            : $"{found.Count} {(found.Count == 1 ? "Gruppe" : "Gruppen")}" + (reclaimable > 0 ? $" · bis zu {VersionList.FormatSize(reclaimable)} frei, wenn jeweils nur die größte Datei bleibt" : "");
         if (found.Count == 0)
         {
             _groups.Children.Add(PageParts.EmptyState("", "Alles sauber",
@@ -56,7 +56,7 @@ public sealed class DuplicatesPage : UserControl
             return;
         }
 
-        foreach (var kind in new[] { DuplicateKind.MovieFiles, DuplicateKind.EpisodeFiles, DuplicateKind.SimilarTitles })
+        foreach (var kind in new[] { DuplicateKind.MovieFiles, DuplicateKind.EpisodeFiles, DuplicateKind.SameContent, DuplicateKind.SimilarTitles })
         {
             var ofKind = found.Where(g => g.Kind == kind).ToList();
             if (ofKind.Count == 0) continue;
@@ -64,8 +64,11 @@ public sealed class DuplicatesPage : UserControl
             {
                 DuplicateKind.MovieFiles => "Film in mehreren Dateien",
                 DuplicateKind.EpisodeFiles => "Folge in mehreren Dateien",
+                DuplicateKind.SameContent => "Dieselbe Datei unter verschiedenen Einträgen",
                 _ => "Gleichnamige Einträge",
             }, new Thickness(0, 26, 0, 4)));
+            if (kind == DuplicateKind.SameContent)
+                _groups.Children.Add(PageParts.Muted("Gleicher Inhalt, aber die Dateinamen werden verschieden gelesen (oder die Datei steckt noch in der Inbox). Ist ein Eintrag nicht erreichbar, stellt „Auf erreichbare Datei umstellen“ ihn auf die andere Kopie um; Fortschritt und Einstellungen bleiben.", 13));
             if (kind == DuplicateKind.SimilarTitles)
                 _groups.Children.Add(PageParts.Muted("Weichen die Jahre ab, sind es meist verschiedene Filme (Neuverfilmung). „Zusammenführen“ nimmt alle Videos in den gewählten Eintrag auf.", 13));
             foreach (var group in ofKind) _groups.Children.Add(kind == DuplicateKind.SimilarTitles ? TitleGroup(group) : FileGroup(group));
@@ -74,57 +77,18 @@ public sealed class DuplicatesPage : UserControl
 
     private UIElement FileGroup(DuplicateGroup group)
     {
-        var model = _shell.Services.Model;
         var panel = new StackPanel();
         var head = new DockPanel { Margin = new Thickness(0, 0, 0, 8) };
         if (group.ReclaimableBytes > 0)
         {
-            var badge = PageParts.Badge($"bis zu {FormatSize(group.ReclaimableBytes)} frei", highlighted: true);
+            var badge = PageParts.Badge($"bis zu {VersionList.FormatSize(group.ReclaimableBytes)} frei", highlighted: true);
             DockPanel.SetDock(badge, Dock.Right);
             head.Children.Add(badge);
         }
         head.Children.Add(PageParts.Semi(group.Label, 17));
         panel.Children.Add(head);
 
-        foreach (var file in group.Files.OrderByDescending(f => f.Size))
-        {
-            var video = file.Video;
-            var online = model.PathOf(video);
-            var detail = string.Join(" · ", new[]
-            {
-                video.Height is { } h ? $"{h}p" : null,
-                video.VideoCodec?.ToUpperInvariant(),
-                video.Hdr == HdrFormat.None ? null : video.Hdr.Label(),
-                FormatSize(file.Size),
-                online is null ? "nicht erreichbar" : null,
-            }.Where(x => x is not null));
-
-            var name = PageParts.Semi(Path.GetFileName(video.RelPath), 14);
-            name.SetResourceReference(TextBlock.ForegroundProperty, "InkBrush");
-            var text = new StackPanel
-            {
-                VerticalAlignment = VerticalAlignment.Center,
-                Children = { name, PageParts.Cell(Path.GetDirectoryName(video.RelPath) is { Length: > 0 } dir ? $"{dir} · {detail}" : detail) },
-            };
-
-            var remove = PageParts.Compact(PageParts.Button("Aus Mediacenter", "GhostButton", (_, _) =>
-            {
-                if (LibraryActions.RemoveVideo(_shell, video)) Refresh();
-            }, new Thickness(8, 0, 0, 0)));
-            remove.ToolTip = "Nimmt den Eintrag aus dem Mediacenter; die Datei bleibt auf der Festplatte";
-            AutomationProperties.SetName(remove, $"Aus Mediacenter entfernen: {Path.GetFileName(video.RelPath)}");
-            var trash = PageParts.Compact(PageParts.Button("In den Papierkorb", "DangerButton", (_, _) => RecycleVideo(video, online), new Thickness(8, 0, 0, 0)));
-            trash.IsEnabled = online is not null;
-            AutomationProperties.SetName(trash, $"In den Papierkorb: {Path.GetFileName(video.RelPath)}");
-
-            var row = new DockPanel { Margin = new Thickness(0, 6, 0, 6) };
-            var buttons = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center, Children = { remove, trash } };
-            DockPanel.SetDock(buttons, Dock.Right);
-            row.Children.Add(buttons);
-            row.Children.Add(text);
-            panel.Children.Add(PageParts.Divider());
-            panel.Children.Add(row);
-        }
+        panel.Children.Add(VersionList.Build(_shell, group.Files.Select(f => f.Video).ToList(), Refresh, withCleanup: true, allowStandard: group.Kind != DuplicateKind.SameContent));
         return PageParts.Card(panel);
     }
 
@@ -176,35 +140,9 @@ public sealed class DuplicatesPage : UserControl
         Refresh();
     }
 
-    private void RecycleVideo(VideoRow video, string? path)
-    {
-        if (path is null) return;
-        var question = $"Die Datei „{Path.GetFileName(path)}“ in den Papierkorb legen und aus dem Mediacenter entfernen?\n\n{path}\n\n" +
-                       "• Auf Laufwerken ohne Papierkorb (z. B. USB-Sticks) wird die Datei endgültig gelöscht.\n" +
-                       "• Fortschritt und Einstellungen zu dieser Datei gehen verloren.";
-        if (!_shell.Confirm("Datei löschen?", question, "In den Papierkorb", danger: true)) return;
-        try
-        {
-            LibraryActions.Recycle(path);
-            _shell.Services.Db.RemoveVideos(new[] { video.VideoId });
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException or OperationCanceledException)
-        {
-            _shell.ShowMessage($"Die Datei ließ sich nicht entfernen: {ex.Message}", isError: true);
-            Refresh();
-            return;
-        }
-        _shell.Services.Model.Artwork.PruneOrphans();
-        _shell.ShowMessage($"„{Path.GetFileName(path)}“ ist im Papierkorb.");
-        Refresh();
-    }
-
     private void Refresh()
     {
         _shell.Services.Model.Reload();
         Fill();
     }
-
-    private static string FormatSize(long bytes) =>
-        bytes >= 1L << 30 ? $"{bytes / (double)(1L << 30):0.0} GB" : $"{bytes / (double)(1L << 20):0} MB";
 }

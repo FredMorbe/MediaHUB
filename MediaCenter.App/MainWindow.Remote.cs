@@ -44,22 +44,29 @@ public partial class MainWindow : IRemoteHost
             _position, _duration, _paused, volume, muted, false, _casting, _playing?.VideoId, _nextVideo is not null);
     }
 
-    public Task PlayAsync(long videoId, bool resume)
+    public async Task PlayAsync(long videoId, bool resume)
     {
         var video = Services.Model.VideosByTitle.Values.SelectMany(v => v).FirstOrDefault(v => v.VideoId == videoId)
             ?? throw new InvalidOperationException("Das Video gibt es in dieser Bibliothek nicht.");
-        return PlayAsync(video, resume);
+        if (!IsVisible || WindowState == WindowState.Minimized)
+        {
+            ShowFromTray();
+            await Dispatcher.InvokeAsync(static () => { }, DispatcherPriority.ContextIdle); // erst muss das Fenster aufgebaut sein
+        }
+        await PlayAsync(video, resume);
     }
 
     public void Press(ControllerButton button)
     {
         // Ein Druck vom Handy holt das Fenster nach vorn: nur im Vordergrund bewegt sich der Fokus der App.
-        if (!IsActive && !_overlay.IsActive)
-        {
-            if (WindowState == WindowState.Minimized) WindowState = WindowState.Normal;
-            Activate();
-        }
+        if (!IsActive && !_overlay.IsActive) ShowFromTray();
         Services.Controller.Inject(button);
+    }
+
+    public void LibraryChangedRemotely()
+    {
+        Services.Model.ReloadContinue();
+        _remoteChanged = true;
     }
 
     public bool Act(PlayerAction action, bool large)

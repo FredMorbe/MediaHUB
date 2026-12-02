@@ -24,9 +24,18 @@ public sealed class LibraryPage : UserControl
         Watched,
     }
 
+    /// <summary>Ob die Dateien eines Titels gerade erreichbar sind (Laufwerk angeschlossen): dieselbe Unterscheidung wie die „Offline“-Marke auf der Karte.</summary>
+    private enum AvailFilter
+    {
+        All,
+        Online,
+        Offline,
+    }
+
     // Sortierung und Ansicht bleiben je Filme/Serien für die Dauer der Sitzung, auch wenn die Seite neu aufgebaut wird (Zurück aus einem Titel).
     private static readonly Dictionary<TitleKind, TitleSort> s_sort = new();
     private static readonly Dictionary<TitleKind, WatchFilter> s_watch = new();
+    private static readonly Dictionary<TitleKind, AvailFilter> s_avail = new();
 
     private TitleSort Sort
     {
@@ -40,8 +49,15 @@ public sealed class LibraryPage : UserControl
         set => s_watch[_kind] = value;
     }
 
+    private AvailFilter Avail
+    {
+        get => s_avail.GetValueOrDefault(_kind);
+        set => s_avail[_kind] = value;
+    }
+
     private readonly Button _sortButton;
     private readonly Button _watchButton;
+    private readonly Button _availButton;
     private string? _genre; // null = alle
     private bool _listOnly; // nur „Meine Liste“
     private ToggleButton? _selectedChip;
@@ -70,11 +86,14 @@ public sealed class LibraryPage : UserControl
         var actions = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top };
         _sortButton = PageParts.Compact(PageParts.Button("", "GhostButton", (_, _) => ShowSortMenu(), new Thickness(16, 0, 0, 8)));
         _watchButton = PageParts.Compact(PageParts.Button("", "GhostButton", (_, _) => ShowWatchMenu(), new Thickness(8, 0, 0, 8)));
+        _availButton = PageParts.Compact(PageParts.Button("", "GhostButton", (_, _) => ShowAvailMenu(), new Thickness(8, 0, 0, 8)));
         System.Windows.Automation.AutomationProperties.SetName(_sortButton, "Sortierung");
         System.Windows.Automation.AutomationProperties.SetName(_watchButton, "Ansicht");
+        System.Windows.Automation.AutomationProperties.SetName(_availButton, "Verfügbarkeit");
         UpdateButtons();
         actions.Children.Add(_sortButton);
         actions.Children.Add(_watchButton);
+        actions.Children.Add(_availButton);
         if (kind == TitleKind.Series && !_model.Profile.Kids)
         {
             var calendar = PageParts.Compact(PageParts.Button("Kalender", "GhostButton", (_, _) => _shell.Open(() => new CalendarPage(_shell)), new Thickness(8, 0, 0, 8)));
@@ -147,10 +166,19 @@ public sealed class LibraryPage : UserControl
         _ => throw new ArgumentOutOfRangeException(nameof(filter), filter, null),
     };
 
+    private static string AvailText(AvailFilter filter) => filter switch
+    {
+        AvailFilter.All => "Alle",
+        AvailFilter.Online => "Online",
+        AvailFilter.Offline => "Offline",
+        _ => throw new ArgumentOutOfRangeException(nameof(filter), filter, null),
+    };
+
     private void UpdateButtons()
     {
         _sortButton.Content = $"Sortierung: {SortText(Sort)}  ▾";
         _watchButton.Content = $"Ansicht: {WatchText(Watch)}  ▾";
+        _availButton.Content = $"Verfügbarkeit: {AvailText(Avail)}  ▾";
     }
 
     private void ShowSortMenu() => ContextPopup.Show(_sortButton,
@@ -168,6 +196,14 @@ public sealed class LibraryPage : UserControl
             UpdateButtons();
             Fill();
         }))).ToList(), "Ansicht");
+
+    private void ShowAvailMenu() => ContextPopup.Show(_availButton,
+        Enum.GetValues<AvailFilter>().Select(filter => ((Avail == filter ? "✓ " : "    ") + AvailText(filter), (Action)(() =>
+        {
+            Avail = filter;
+            UpdateButtons();
+            Fill();
+        }))).ToList(), "Verfügbarkeit");
 
     private void OnWatchlistChanged()
     {
@@ -210,7 +246,8 @@ public sealed class LibraryPage : UserControl
             _model.Titles.Where(t => t.Kind == _kind)
                 .Where(t => !_listOnly || _model.IsOnWatchlist(t.Id))
                 .Where(t => _genre is null || _model.GenresOf(t.Id).Contains(_genre, StringComparer.OrdinalIgnoreCase))
-                .Where(t => states is null || states[t.Id] == wanted),
+                .Where(t => states is null || states[t.Id] == wanted)
+                .Where(t => Avail == AvailFilter.All || _model.IsOnline(t.Id) == (Avail == AvailFilter.Online)),
             Sort, _model.Ratings(), _model.Heights());
 
         _grid.Children.Clear();
@@ -227,10 +264,10 @@ public sealed class LibraryPage : UserControl
         if (titles.Count == 0)
         {
             var what = _kind == TitleKind.Movie ? "Filme" : "Serien";
-            var filtered = _genre is not null || _listOnly || Watch != WatchFilter.All;
+            var filtered = _genre is not null || _listOnly || Watch != WatchFilter.All || Avail != AvailFilter.All;
             _grid.Children.Add(PageParts.EmptyState(_kind == TitleKind.Movie ? "\uE714" : "\uE7F4",
                 filtered ? $"Keine {what} in dieser Ansicht" : $"Noch keine {what}",
-                filtered ? "Setze Genre und Ansicht auf „Alle“, um wieder alles zu sehen." : "Füge unter „Laufwerke“ einen Ordner hinzu oder ordne Dateien aus der Inbox zu.",
+                filtered ? "Setze Genre, Ansicht und Verfügbarkeit auf „Alle“, um wieder alles zu sehen." : "Füge unter „Laufwerke“ einen Ordner hinzu oder ordne Dateien aus der Inbox zu.",
                 filtered ? [] : [PageParts.Button("Zu den Laufwerken", "PrimaryButton", (_, _) => _shell.Navigate(Section.Sources), new Thickness(0))]));
         }
     }

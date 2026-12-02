@@ -38,9 +38,10 @@ public sealed class EpisodePickerPage : UserControl, IModalContent
             header.SetResourceReference(StyleProperty, "DisplayText");
             stack.Children.Add(header);
 
-            foreach (var video in season.OrderBy(v => v.Episode ?? int.MaxValue).ThenBy(v => v.RelPath, StringComparer.OrdinalIgnoreCase))
+            // Eine Folge in mehreren Dateien erscheint einmal, mit der Version, die laufen würde.
+            foreach (var item in VideoVersions.Items(season.OrderBy(v => v.Episode ?? int.MaxValue).ThenBy(v => v.RelPath, StringComparer.OrdinalIgnoreCase).ToList()))
             {
-                stack.Children.Add(Row(model, video, video.VideoId == current));
+                stack.Children.Add(Row(model, model.BestVersion(item), item.Any(v => v.VideoId == current)));
             }
         }
         Content = stack;

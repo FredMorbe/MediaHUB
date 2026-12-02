@@ -160,7 +160,7 @@ public partial class MainWindow
             var placement = await ollama.GetPlacementAsync(model);
             set(placement.Kind is PlacementKind.Gpu or PlacementKind.NotLoaded
                 ? $"Läuft auf: {placement.Describe()}"
-                : $"Achtung, läuft auf: {placement.Describe()} – das dauert deutlich länger (Grafikkarte aktivieren?)");
+                : $"Achtung, läuft auf: {placement.Describe()} – das dauert deutlich länger. Den Grund zeigt Einstellungen → Übersetzung → „Modell und Grafikkarte“.");
         }
         catch (OllamaException ex)
         {

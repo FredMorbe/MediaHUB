@@ -10,6 +10,47 @@ public static class Changelog
 {
     public static IReadOnlyList<ChangelogEntry> Entries { get; } = new[]
     {
+        new ChangelogEntry("0.20.2", "02.12.2026", new[]
+        {
+            "Übersetzung: Neues Fenster „Modell und Grafikkarte“ (Einstellungen → Übersetzung → Details anzeigen). Es zeigt das Modell (Familie, Parameter, Quantisierung, Größe, trainierter Kontext, Fähigkeiten), ob es geladen ist und wie viel davon im Grafik- und im Arbeitsspeicher liegt, den Grafikspeicher der Karte (von Ollama, von anderen Programmen, frei, Auslastung, Temperatur), die Ollama-Version und was Ollama beim Start über die Grafikkarten festgestellt hat. Es aktualisiert sich alle vier Sekunden.",
+            "Übersetzung: Läuft das Modell auf dem Prozessor statt auf der Grafikkarte, nennt das Fenster den wahrscheinlichen Grund. Häufigster Fall: Ollama sucht nur beim eigenen Start nach Grafikkarten und hat die Karte beim Autostart gleich nach der Anmeldung nicht gefunden; dann rechnet es bis zum nächsten Start auf der CPU, ein Film dauert so über eine Stunde. Der Knopf „Ollama neu starten“ behebt das; „Modell jetzt laden“ lädt das Modell vorab.",
+        }),
+        new ChangelogEntry("0.20.1", "02.12.2026", new[]
+        {
+            "Fernseher: Die Android-TV-App (0.7.0) hat im Player den neuen Knopf „Anpassen“ mit den erweiterten Untertitel- und Toneinstellungen des PCs: Untertitel-Zeitversatz, Größe, Höhe und Aussehen (dieselben fünf Voreinstellungen), Ton-Zeitversatz und Nachtmodus. Der Untertitel-Zeitversatz wird pro Video am PC gemerkt und gilt dort auch im Player; Größe, Aussehen, Ton-Zeitversatz und Nachtmodus bleiben am Fernseher.",
+            "Heimnetz-Server: Eingebaute Text-Untertitel haben jetzt auch eine WebVTT-Adresse, beide Untertitel-Adressen nehmen einen Zeitversatz (delay) an, und der Zeitversatz wird mit POST gespeichert. Dadurch gibt es eingebaute Untertitel auch im umgewandelten Strom. Beschreibung in docs\\tv-api.md.",
+        }),
+        new ChangelogEntry("0.20.0", "02.12.2026", new[]
+        {
+            "Fix: Lag ein Film auf einer abgesteckten Platte und dieselbe Datei (oder eine andere Fassung) zusätzlich auf einer angeschlossenen, blieb er „nicht erreichbar“, weil „Abspielen“ blind die erste Datei nahm. Jetzt läuft immer eine erreichbare Version; das gilt auch für „Fortsetzen“, die nächste Folge, die Folgenliste und den MKV-Editor.",
+            "Versionen: Liegt ein Film in mehreren Dateien (Sprachen, Qualitäten, Kopien auf mehreren Platten), zeigt die Detailseite unten alle mit Laufwerk, Zustand (Platte abgesteckt oder Datei verschoben), Auflösung, Codec, Größe sowie Ton- und Untertitelsprachen. Je Datei: Abspielen, „Als Standard“ (bevorzugte Version, eine erreichbare geht trotzdem vor), Entfernen, Papierkorb.",
+            "Umstellen: „Auf erreichbare Datei umstellen“ legt den Eintrag einer nicht erreichbaren Datei auf eine erreichbare Kopie um. Der Eintrag behält Titel, Fortschritt, Untertitel- und Bildeinstellungen und Cover, zeigt danach auf die neue Datei, und der Eintrag der Kopie verschwindet. Gedacht für „Film von Platte B ist weg, dieselbe Datei liegt jetzt auf Platte A“ und für Dateien, die du verschoben hast, ohne dass ein Scan sie wiederfinden konnte.",
+            "Duplikate (Einstellungen → Bibliothek): nutzt dieselbe Liste mit Laufwerk, Sprachen und Umstellen. Neu: „Dieselbe Datei unter verschiedenen Einträgen“, wenn gleicher Inhalt wegen unterschiedlicher Dateinamen als zwei Filme gelesen wird.",
+            "Verschobene Dateien erkennt ein Scan weiterhin am Inhalt, solange die alte Platte angeschlossen ist und der neue Ort zu den Quellen gehört (Ordner hinzufügen genügt). Ist die alte Platte abgesteckt, bleibt die neue Datei ein eigener Eintrag; dann hilft „Auf erreichbare Datei umstellen“.",
+        }),
+        new ChangelogEntry("0.19.2", "02.12.2026", new[]
+        {
+            "Filme und Serien: Neben „Sortierung“ und „Ansicht“ gibt es jetzt „Verfügbarkeit“ mit Alle, Online und Offline. „Online“ zeigt nur Titel, deren Dateien gerade erreichbar sind (Laufwerk angeschlossen); „Offline“ zeigt die mit der Offline-Marke. Die Wahl bleibt für die Sitzung, getrennt für Filme und Serien. Die Android-TV-App (0.5.5) hat in Filme, Serien und Meine Liste den Schalter „Nur online“.",
+        }),
+        new ChangelogEntry("0.19.1", "02.12.2026", new[]
+        {
+            "Farbstil: neu „Yunamii“ (das Petrol aus dem Logo) in Einstellungen → Farbstil. Die Android-TV-App (0.4.1) hat unter Einstellungen → Akzentfarbe eine eigene Auswahl mit denselben Farbnamen; sie gilt nur am Fernseher.",
+        }),
+        new ChangelogEntry("0.19.0", "02.12.2026", new[]
+        {
+            "Neuer Name: Die App heißt jetzt Yunamii Cinema – im Fenstertitel, im Infobereich, in Meldungen, in der Weboberfläche fürs Handy und in den Dateiangaben (Explorer, Task-Manager, Firewall-Abfrage). Logo, Fenster- und Programmsymbol sind das Y von Yunamii. Bibliothek, Einstellungen, Kopplungen und Firewall-Regeln bleiben, wie sie sind; die Programmdatei heißt weiter MediaCenter.exe.",
+        }),
+        new ChangelogEntry("0.18.1", "01.12.2026", new[]
+        {
+            "Heimnetz-Server: Die PIN steht jetzt groß in einer eigenen Karte direkt unter dem Schalter (in Vierergruppen, in der Akzentfarbe) statt als Zeile im Kleingedruckten darunter. Dort steht auch, wie viele Geräte angemeldet sind.",
+        }),
+        new ChangelogEntry("0.18.0", "01.12.2026", new[]
+        {
+            "Fernseher: Der PC ist vorbereitet als Server für die eigene Android-TV-App (die App selbst folgt). Im Heimnetz-Server neu: Gerätesuche (der Fernseher findet den PC selbst), Koppeln mit der PIN, Filme und Serien mit Postern, Hintergründen, Folgentexten, „Weiterschauen“, „Zuletzt hinzugefügt“, „Meine Liste“ und Sammlungen, Videos als Originaldatei (auch MKV, 4K, HDR), Untertitel-Dateien, Fortschritt und „gesehen“ zurück an den PC. Kann der Fernseher eine Tonspur nicht, wandelt der PC nur den Ton um. Gezeigt wird das am PC gewählte Profil. Beschreibung für die TV-App: docs\\tv-api.md.",
+            "Infobereich: Bei laufendem Server legt Schließen die App in den Infobereich (Beenden: Rechtsklick auf das Symbol), abschaltbar unter Einstellungen → Steuerung. Dort auch „Mit Windows starten“ (standardmäßig aus). Ein zweiter Start holt die laufende App nach vorn.",
+            "Standby: Während ein Gerät streamt und bis 30 Minuten danach geht der PC nicht von selbst in den Standby.",
+            "Fix: Fortschritt, den das Handy meldet, erscheint jetzt auch unter „Weiterschauen“, ohne dass die Bibliothek neu geladen werden muss.",
+        }),
         new ChangelogEntry("0.17.5", "08.11.2026", new[]
         {
             "Video: Nachtmodus gegen „Action zu laut, Sprache zu leise“. Die Stärke stellst du mit einem Regler von 0 % (aus) bis 100 % in 5-%-Schritten ein, direkt im Player im Menü des Knopfs „Klang“ (unter den Equalizer-Voreinstellungen, der Ton ändert sich schon beim Ziehen) und unter Einstellungen → Wiedergabe. Der Ton wird auf Stereo gemischt, die Sprache (bei 5.1 der Center-Kanal, den die normale Mischung herunterregelt) um 6 dB angehoben, ein Kompressor mit Begrenzer drückt laute Stellen herunter. Gemessen an einem Testsignal (Sprache −28 dB, Action −12 dB): Die Action sinkt bei 33 %, 67 % und 100 % um 6, 7 und 10 dB, die Sprache bleibt gleich laut. Der Wert bleibt gespeichert. Hinweis: Mit einer 5.1-Anlage bitte auf 0 % lassen.",

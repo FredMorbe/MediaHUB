@@ -8,7 +8,7 @@ namespace MediaCenter.Core;
 /// </summary>
 public sealed partial class LibraryDb : IDisposable
 {
-    private const int SchemaVersion = 26;
+    private const int SchemaVersion = 27;
 
     private readonly SqliteConnection _connection;
     private SqliteTransaction? _tx;
@@ -554,6 +554,12 @@ public sealed partial class LibraryDb : IDisposable
                     PRIMARY KEY (profile_id, track_id)
                 );
                 CREATE INDEX track_favorites_track ON track_favorites(track_id);
+                """);
+            // Schema 27: Bevorzugte Version, wenn ein Film oder eine Folge in mehreren Dateien vorliegt (Sprache, Qualität). Ohne Zeile wählt die App selbst.
+            if (version < 27) Run("""
+                CREATE TABLE preferred_versions (
+                    video_id INTEGER PRIMARY KEY REFERENCES videos(id) ON DELETE CASCADE
+                );
                 """);
             Run($"PRAGMA user_version = {SchemaVersion};");
         });

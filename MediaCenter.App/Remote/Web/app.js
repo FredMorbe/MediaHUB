@@ -1,6 +1,6 @@
 'use strict';
 
-// Mediacenter im Heimnetz: Fernbedienung, Bibliothek und Wiedergabe im Browser. Alle Texte aus der Bibliothek kommen als Text ins Dokument (nie als HTML).
+// Yunamii Cinema im Heimnetz: Fernbedienung, Bibliothek und Wiedergabe im Browser. Alle Texte aus der Bibliothek kommen als Text ins Dokument (nie als HTML).
 
 const root = document.getElementById('app');
 const state = { tab: 'remote', query: '', timer: null, overlays: 0 };
@@ -66,7 +66,7 @@ function showLogin() {
   pin.addEventListener('keydown', (e) => { if (e.key === 'Enter') submit(); });
   root.replaceChildren(h('div', { class: 'login' },
     h('img', { src: '/icon.png', alt: '' }),
-    h('h1', {}, 'Mediacenter'),
+    h('h1', {}, 'Yunamii Cinema'),
     h('div', { class: 'muted' }, 'PIN eingeben. Du findest sie in der App unter Einstellungen → Steuerung → Heimnetz-Server.'),
     pin,
     h('button', { class: 'primary', onclick: submit }, 'Anmelden'),

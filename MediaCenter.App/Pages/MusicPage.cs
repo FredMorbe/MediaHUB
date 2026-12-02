@@ -227,7 +227,7 @@ public sealed class MusicPage : UserControl
                 ("Zur Warteschlange hinzufügen", async () => await AudioQueues.EnqueueTracksAsync(_shell, album.Tracks, next: false)),
                 ("Bearbeiten …", () => MusicRenamePage.ShowAlbum(_shell, album.Key)),
                 ("Tags in den Dateien ändern …", () => TagEditorPage.ShowAlbum(_shell, album.Key)),
-                ("Aus Mediacenter entfernen …", () => LibraryActions.RemoveTracks(_shell, album.Tracks, AlbumWhat(album))),
+                ("Aus Yunamii Cinema entfernen …", () => LibraryActions.RemoveTracks(_shell, album.Tracks, AlbumWhat(album))),
             }
             : Array.Empty<(string, Action)>();
 
@@ -570,7 +570,7 @@ public sealed class MusicPage : UserControl
                         ("Zu Playlist hinzufügen …", () => PlaylistActions.ShowAddMenu(_shell, row!, new[] { track })),
                         ("Bearbeiten …", () => MusicRenamePage.ShowTrack(_shell, track.TrackId)),
                         ("Tags in der Datei ändern …", () => TagEditorPage.ShowTrack(_shell, track.TrackId)),
-                        ("Aus Mediacenter entfernen …", () => LibraryActions.RemoveTracks(_shell, new[] { track }, $"Den Titel „{track.Title}“")),
+                        ("Aus Yunamii Cinema entfernen …", () => LibraryActions.RemoveTracks(_shell, new[] { track }, $"Den Titel „{track.Title}“")),
                     });
                 list.Children.Add(row);
             }

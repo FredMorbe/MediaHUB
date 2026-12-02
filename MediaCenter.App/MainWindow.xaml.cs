@@ -63,24 +63,16 @@ public partial class MainWindow : Window, IShell
         ProfileNavButton.Click += (_, _) => ProfilePickerPage.Show(this, startup: false);
         Services.Profiles.Changed += OnProfileChanged;
         Services.Profiles.Edited += ApplyProfile;
-        Loaded += (_, _) =>
+        Loaded += async (_, _) =>
         {
-            Services.Model.Reload();
-            ApplyProfile();
-            UpdateInboxBadge();
-            Navigate(Section.Home);
-            if (Services.Profiles.ShouldAskAtStart) ProfilePickerPage.Show(this, startup: true);
-            if (Services.RestoredPreviousState is { } previous)
-                ShowMessage($"Sicherung wiederhergestellt. Der bisherige Stand liegt in {previous}.");
+            // Beim Start im Infobereich ist das Hochfahren schon geschehen; hier folgt dann nur, was ein sichtbares Fenster braucht.
+            var boot = BootAsync();
             if (Services.Settings.StartFullscreen) SetFullscreen(true);
             CheckRendering();
-            _watch = new LibraryWatch(this, () => PlayerActive || Modal.IsOpen || Dialog.IsOpen); // nicht unter einem Fenster oder Video die Seite neu bauen
-            _watch.Start();
-            InitController();
-            InitSchedule();
-            _ = StartHomeServerAsync();
+            await boot;
         };
         InitPlayer();
+        InitTray();
         SourceInitialized += (_, _) => StartMediaSession();
         Mini.Attach(Services.Audio, Services, () =>
         {
@@ -89,6 +81,27 @@ public partial class MainWindow : Window, IShell
         });
         Mini.IsVisibleChanged += (_, _) => UpdateBottomInset();
         Services.Audio.Error += message => ShowMessage(message, isError: true);
+    }
+
+    private Task? _boot;
+
+    /// <summary>Bibliothek laden und alles starten, was ohne sichtbares Fenster läuft (einschließlich Heimnetz-Server); geschieht nur einmal.</summary>
+    private Task BootAsync() => _boot ??= BootOnceAsync();
+
+    private async Task BootOnceAsync()
+    {
+        Services.Model.Reload();
+        ApplyProfile();
+        UpdateInboxBadge();
+        Navigate(Section.Home);
+        if (Services.Profiles.ShouldAskAtStart) ProfilePickerPage.Show(this, startup: true);
+        if (Services.RestoredPreviousState is { } previous)
+            ShowMessage($"Sicherung wiederhergestellt. Der bisherige Stand liegt in {previous}.");
+        _watch = new LibraryWatch(this, () => PlayerActive || Modal.IsOpen || Dialog.IsOpen); // nicht unter einem Fenster oder Video die Seite neu bauen
+        _watch.Start();
+        InitController();
+        InitSchedule();
+        await StartHomeServerAsync();
     }
 
     /// <summary>Lässt unten Platz für die Audio-Leiste, damit sie keine Inhalte verdeckt.</summary>

@@ -1034,9 +1034,13 @@ public sealed class SettingsPage : UserControl
             "die Übersetzung läuft im Hintergrund und setzt nach einem Abbruch fort. Ollama muss laufen und das Modell geladen sein (ollama pull <Name>).", 13);
         note.Margin = new Thickness(4, 0, 0, 0);
 
+        var details = PageParts.Compact(PageParts.Button("Details anzeigen", "GhostButton", (_, _) => TranslationModelPage.Show(_shell), new Thickness(0)));
+        AutomationProperties.SetName(details, "Modell und Grafikkarte anzeigen");
+
         var group = PageParts.Group(
             PageParts.SettingRow("Ollama", $"Adresse: {settings.OllamaUrl}. Zu ändern in {AppSettings.FilePath} unter OllamaUrl.", reload),
-            PageParts.SettingRow("Gewähltes Modell", null, _modelStatus, stacked: true));
+            PageParts.SettingRow("Gewähltes Modell", null, _modelStatus, stacked: true),
+            PageParts.SettingRow("Modell und Grafikkarte", "Zeigt, welches Modell geladen ist, wie viel Grafikspeicher es belegt, ob es auf der Grafikkarte läuft und was Ollama beim Start gefunden hat.", details));
         // Die Modellauswahl hängt in derselben Fläche, sobald Ollama Modelle geliefert hat.
         ((StackPanel)group.Child).Children.Add(_modelRows);
         if (_installed is not null) ShowModels(_installed);
@@ -1304,6 +1308,37 @@ public sealed class SettingsPage : UserControl
             "Erreichbar");
         reach.Margin = new Thickness(0, 12, 0, 0);
 
+        var closing = PageParts.Segmented("home-server-close",
+            new[] { ("In den Infobereich", true), ("Beenden", false) }.Select(o => (o.Item1, settings.CloseToTray == o.Item2, (Action)(async () =>
+            {
+                if (settings.CloseToTray == o.Item2) return;
+                settings.CloseToTray = o.Item2;
+                await Apply();
+            }))),
+            "Beim Schließen");
+        var autostart = PageParts.Segmented("home-server-autostart",
+            new[] { ("Aus", false), ("An", true) }.Select(o => (o.Item1, Autostart.Enabled == o.Item2, (Action)(() =>
+            {
+                if (Autostart.Enabled == o.Item2) return;
+                try
+                {
+                    Autostart.Set(o.Item2);
+                }
+                catch (Exception ex) when (ex is UnauthorizedAccessException or System.Security.SecurityException or System.IO.IOException)
+                {
+                    _shell.ShowMessage($"Der Autostart ließ sich nicht ändern: {ex.Message}", isError: true);
+                }
+                ShowTab("Steuerung", animate: false);
+            }))),
+            "Mit Windows starten");
+        UIElement Captioned(string caption, FrameworkElement control)
+        {
+            var label = PageParts.Muted(caption, 13);
+            label.Margin = new Thickness(0, 14, 0, 6);
+            control.HorizontalAlignment = HorizontalAlignment.Left;
+            return new StackPanel { Children = { label, control } };
+        }
+
         var (portField, portBox) = PageParts.HintBox("Anschluss", 120);
         portBox.Text = settings.HomeServerPort.ToString();
         AutomationProperties.SetName(portBox, "Anschluss des Heimnetz-Servers");
@@ -1322,6 +1357,7 @@ public sealed class SettingsPage : UserControl
 
         var status = PageParts.Muted("", 13);
         status.Margin = new Thickness(0, 14, 0, 0);
+        UIElement? pinCard = null;
         var remote = services.Remote;
         if (!settings.HomeServer) status.Text = "Der Server ist aus.";
         else if (remote is null || !remote.Running) status.Text = "Der Server läuft nicht (siehe Meldung beim Start).";
@@ -1329,7 +1365,8 @@ public sealed class SettingsPage : UserControl
         {
             var addresses = remote.Addresses();
             status.Text = (addresses.Count == 0 ? "Läuft, aber kein Heimnetz gefunden (kein Netzwerkanschluss?)." : "Adresse im Browser des Handys: " + string.Join("   oder   ", addresses)) +
-                          $"{'\n'}PIN: {services.RemoteAccess.Pin}   ·   {services.RemoteAccess.DeviceCount} Gerät{(services.RemoteAccess.DeviceCount == 1 ? "" : "e")} angemeldet";
+                          $"{'\n'}{remote.DiscoveryProblem ?? $"Die Fernseh-App findet diesen PC ({Environment.MachineName}) selbst (UDP-Anschluss {DiscoveryResponder.DefaultPort})."}";
+            pinCard = PinCard(services.RemoteAccess.Pin, services.RemoteAccess.DeviceCount);
         }
 
         var revoke = PageParts.Compact(PageParts.Button("Alle Geräte abmelden (neue PIN)", "GhostButton", (_, _) =>
@@ -1340,12 +1377,47 @@ public sealed class SettingsPage : UserControl
         AutomationProperties.SetName(revoke, "Alle Geräte abmelden");
         revoke.Margin = new Thickness(0, 12, 0, 0);
 
-        var controls = new StackPanel { Children = { onOff, reach, portRow, status, revoke } };
+        var controls = new StackPanel { Children = { onOff } };
+        if (pinCard is not null) controls.Children.Add(pinCard);
+        foreach (var element in new[]
+        {
+            reach, portRow, status, revoke,
+            Captioned("Beim Schließen des Fensters (bei laufendem Server)", closing),
+            Captioned("Mit Windows starten (unsichtbar im Infobereich, wenn der Server an ist und Schließen in den Infobereich führt)", autostart),
+        })
+        {
+            controls.Children.Add(element);
+        }
         return PageParts.Group(PageParts.SettingRow("Heimnetz-Server",
-            "Weboberfläche und Fernbedienung fürs Handy: Im Browser Filme und Serien durchsuchen, auf dem PC abspielen oder im Handy ansehen (MP4 unverändert, sonst von ffmpeg umgewandelt), " +
-            "und Player und Bibliothek der App wie mit einem Controller bedienen. Zugang nur mit der PIN unten; die Verbindung ist unverschlüsselt (HTTP) und gehört ins eigene Heimnetz, nicht ins Internet. " +
-            "Der Server zeigt die Bibliothek des gerade gewählten Profils. Beim ersten Einschalten fragt die Windows-Firewall, ob MediaCenter im privaten Netz erreichbar sein darf.",
+            "Macht diesen PC zum Server für die Fernseh-App (Filme und Serien) und für das Handy: Im Browser durchsuchen, auf dem PC abspielen oder im Handy ansehen (MP4 unverändert, sonst von ffmpeg umgewandelt), " +
+            "und Player und Bibliothek der App wie mit einem Controller bedienen. Zugang nur mit der PIN, die direkt unter dem Schalter steht; die Verbindung ist unverschlüsselt (HTTP) und gehört ins eigene Heimnetz, nicht ins Internet. " +
+            "Der Server zeigt die Bibliothek des gerade gewählten Profils. Während ein Gerät streamt (und bis 30 Minuten danach), geht der PC nicht von selbst in den Standby. " +
+            "Beim ersten Einschalten fragt die Windows-Firewall, ob Yunamii Cinema im privaten Netz erreichbar sein darf.",
             controls, stacked: true));
+    }
+
+    /// <summary>Die PIN des Heimnetz-Servers groß und abgesetzt, damit man sie vom Sofa aus ablesen kann: in Vierergruppen, in der Akzentfarbe.</summary>
+    private static UIElement PinCard(string pin, int devices)
+    {
+        var kicker = new TextBlock { Text = "PIN FÜR FERNSEH-APP UND HANDY" };
+        kicker.SetResourceReference(FrameworkElement.StyleProperty, "KickerText");
+
+        var groups = Enumerable.Range(0, (pin.Length + 3) / 4).Select(i => pin.Substring(i * 4, Math.Min(4, pin.Length - i * 4)));
+        var digits = PageParts.Heading(string.Join("  ", groups), 64);
+        digits.Margin = new Thickness(0, 2, 0, 0);
+        digits.SetResourceReference(TextBlock.ForegroundProperty, "AccentBrush");
+        AutomationProperties.SetName(digits, "PIN " + pin);
+
+        var hint = PageParts.Muted($"Gib diese PIN in der Fernseh-App ein.   {devices} Gerät{(devices == 1 ? "" : "e")} angemeldet.", 13);
+        hint.Margin = new Thickness(0, 4, 0, 0);
+
+        var card = PageParts.Card(new StackPanel { Children = { kicker, digits, hint } }, new Thickness(0, 14, 0, 0));
+        card.HorizontalAlignment = HorizontalAlignment.Left;
+        card.MinWidth = 380;
+        card.Padding = new Thickness(26, 16, 26, 16);
+        card.SetResourceReference(Border.BackgroundProperty, "AccentSoftBrush");
+        card.SetResourceReference(Border.BorderBrushProperty, "AccentBrush");
+        return card;
     }
 
     /// <summary>Anzeigename einer Taste: „Space“ → „Leertaste“, „OemComma“ → „,“.</summary>
@@ -1492,7 +1564,7 @@ public sealed class SettingsPage : UserControl
             Children =
             {
                 PageParts.Group(
-                    PageParts.SettingRow("Mediacenter", "Ein Klick auf die Versionsnummer zeigt, was sich in welcher Version geändert hat.", version),
+                    PageParts.SettingRow("Yunamii Cinema", "Ein Klick auf die Versionsnummer zeigt, was sich in welcher Version geändert hat.", version),
                     PageParts.SettingRow("Player", $"mpv: {ToolLocator.Mpv().Describe()}" +
                         "\nEinen anderen Pfad gibt die Umgebungsvariable MEDIACENTER_MPV vor.", null),
                     PageParts.SettingRow("Werkzeuge", $"ffmpeg: {ToolLocator.Ffmpeg().Describe()}\nffprobe: {ToolLocator.Ffprobe().Describe()}" +

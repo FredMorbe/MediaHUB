@@ -105,6 +105,9 @@ public sealed class LibraryModel(LibraryDb db, LibraryService library, ArtworkSe
 
     public IReadOnlyList<VideoRow> Inbox { get; private set; } = Array.Empty<VideoRow>();
 
+    /// <summary>Videos, die der Nutzer als bevorzugte Version seines Films oder seiner Folge markiert hat.</summary>
+    public IReadOnlySet<long> PreferredVersions { get; private set; } = new HashSet<long>();
+
     public IReadOnlyDictionary<long, List<VideoRow>> VideosByTitle { get; private set; } = new Dictionary<long, List<VideoRow>>();
 
     public IReadOnlyList<TrackRow> Tracks { get; private set; } = Array.Empty<TrackRow>();
@@ -142,12 +145,24 @@ public sealed class LibraryModel(LibraryDb db, LibraryService library, ArtworkSe
         var videos = db.ListVideos();
         Inbox = Profile.Kids ? Array.Empty<VideoRow>() : videos.Where(v => v.IsInbox).ToList();
         VideosByTitle = videos.Where(v => !v.IsInbox && Allowed(v.TitleId!.Value)).GroupBy(v => v.TitleId!.Value).ToDictionary(g => g.Key, g => g.ToList());
+        PreferredVersions = db.GetPreferredVideoIds();
 
         _art = db.GetAllArtwork().ToDictionary(a => (a.Owner, a.OwnerId, a.Kind), a => Path.Combine(artwork.CacheDir, a.File));
 
         LoadMusic();
         Stations = Profile.Kids ? Array.Empty<SavedStation>() : db.ListStations();
         Podcasts = Profile.Kids ? Array.Empty<PodcastInfo>() : db.ListPodcasts();
+        Revision++;
+    }
+
+    /// <summary>Zählt Änderungen an dem, was die Fernseh-App zeigt; sie fragt danach und lädt nur dann neu. Beginnt mit jedem App-Start von vorn.</summary>
+    public int Revision { get; private set; }
+
+    /// <summary>Liest nur „Weiterschauen“ neu (ein Gerät im Heimnetz hat Fortschritt gemeldet); die übrige Momentaufnahme bleibt.</summary>
+    public void ReloadContinue()
+    {
+        Continue = db.GetContinueWatching().Where(c => Allowed(c.TitleId)).ToList();
+        Revision++;
     }
 
     /// <summary>Titel-Ids der Favoriten des aktiven Profils, der zuletzt markierte zuerst.</summary>
@@ -244,6 +259,7 @@ public sealed class LibraryModel(LibraryDb db, LibraryService library, ArtworkSe
     {
         db.SetOnWatchlist(titleId, on);
         Watchlist = db.GetWatchlist();
+        Revision++;
         WatchlistChanged?.Invoke();
     }
 
@@ -289,6 +305,21 @@ public sealed class LibraryModel(LibraryDb db, LibraryService library, ArtworkSe
     /// <summary>Absoluter Pfad, wenn Datei und Laufwerk erreichbar sind; sonst null.</summary>
     public string? PathOf(VideoRow video) =>
         video.Missing ? null : Volumes.ResolvePath(video.VolumeId, video.RelPath) is { } path && File.Exists(path) ? path : null;
+
+    /// <summary>Liest nur die Standardversionen neu (nach „Als Standard“), ohne die ganze Bibliothek neu aufzubauen.</summary>
+    public void ReloadPreferredVersions() => PreferredVersions = db.GetPreferredVideoIds();
+
+    /// <summary>Alle Dateien desselben Films oder derselben Folge (auch dieses Video selbst), z. B. Sprachen, Qualitäten oder Kopien auf mehreren Laufwerken.</summary>
+    public IReadOnlyList<VideoRow> VersionsOf(VideoRow video)
+    {
+        if (video.TitleId is not { } titleId) return new[] { video };
+        return VideoVersions.Items(VideosOf(titleId)).FirstOrDefault(item => item.Any(v => v.VideoId == video.VideoId)) ?? new List<VideoRow> { video };
+    }
+
+    /// <summary>Die Version, die für diesen Film oder diese Folge laufen soll: eine erreichbare, bevorzugte, hochauflösende (siehe <see cref="VideoVersions.Best"/>).</summary>
+    public VideoRow BestVersion(IReadOnlyList<VideoRow> versions) => VideoVersions.Best(versions, v => PathOf(v) is not null, PreferredVersions);
+
+    public VideoRow BestVersion(VideoRow video) => BestVersion(VersionsOf(video));
 
     public bool IsOnline(long titleId) => VideosOf(titleId).Any(v => PathOf(v) is not null);
 

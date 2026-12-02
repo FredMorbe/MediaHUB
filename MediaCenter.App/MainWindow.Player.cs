@@ -277,7 +277,9 @@ public partial class MainWindow
 
             CancelNextCountdown(declined: false);
             _nextDeclined = false;
-            _nextVideo = EpisodeOrder.Next(video.TitleId is { } titleId ? Services.Model.VideosOf(titleId) : Array.Empty<VideoRow>(), video);
+            _nextVideo = EpisodeOrder.Next(video.TitleId is { } titleId ? Services.Model.VideosOf(titleId) : Array.Empty<VideoRow>(), video) is { } following
+                ? Services.Model.BestVersion(following) // liegt die Folge in mehreren Dateien, läuft eine erreichbare
+                : null;
             _overlay.SetNextEpisode(_nextVideo is null ? null : TitleOf(_nextVideo));
             _overlay.SetEpisodes(video.TitleKind == TitleKind.Series && video.TitleId is { } episodesTitle ? EpisodeChoices.For(Services.Model, episodesTitle) : Array.Empty<EpisodeChoice>(), video.VideoId);
 

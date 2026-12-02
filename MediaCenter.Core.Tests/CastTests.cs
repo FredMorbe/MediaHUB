@@ -189,6 +189,35 @@ public class CastFfmpegTests
     }
 }
 
+public class TvSubtitleTimingTests
+{
+    private static readonly SrtCue[] Cues = { new(1, TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(12), "Hallo") };
+
+    [Fact]
+    public void Positive_delay_shows_the_subtitle_later()
+    {
+        var vtt = WebVtt.Format(Cues, TvSubtitleTiming.ShiftFor(startSeconds: 0, delaySeconds: 2.5));
+
+        Assert.Contains("00:00:12.500 --> 00:00:14.500\nHallo", vtt);
+    }
+
+    [Fact]
+    public void Negative_delay_shows_it_earlier_and_start_still_counts()
+    {
+        // Strom ab 4 s, Untertitel 1 s früher: 10 s - 1 s - 4 s = 5 s.
+        var vtt = WebVtt.Format(Cues, TvSubtitleTiming.ShiftFor(startSeconds: 4, delaySeconds: -1));
+
+        Assert.Contains("00:00:05.000 --> 00:00:07.000\nHallo", vtt);
+    }
+
+    [Theory]
+    [InlineData(601)]
+    [InlineData(-601)]
+    [InlineData(double.NaN)]
+    public void A_delay_outside_the_range_is_an_error(double delay) =>
+        Assert.Throws<ArgumentOutOfRangeException>(() => TvSubtitleTiming.ShiftFor(0, delay));
+}
+
 public class WebVttTests
 {
     private static readonly SrtCue[] Cues =

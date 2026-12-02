@@ -3,8 +3,8 @@ using System.Text;
 
 namespace MediaCenter.Core;
 
-/// <summary>Der gespeicherte Stand der Anmeldung am Heimnetz-Server: die PIN und von den angemeldeten Geräten nur die Prüfsummen ihrer Schlüssel.</summary>
-public sealed record RemoteAccessState(string Pin, IReadOnlyList<string> TokenHashes);
+/// <summary>Der gespeicherte Stand der Anmeldung am Heimnetz-Server: die PIN, von den angemeldeten Geräten nur die Prüfsummen ihrer Schlüssel und die Kennung des Servers.</summary>
+public sealed record RemoteAccessState(string Pin, IReadOnlyList<string> TokenHashes, string? ServerId = null);
 
 /// <param name="Ok">Die PIN stimmte; <paramref name="Token"/> ist der Schlüssel für das Gerät (das Gerät bewahrt ihn im Cookie auf).</param>
 /// <param name="LockedFor">Zu viele falsche Versuche von diesem Gerät: so lange wird nichts angenommen (auch nicht die richtige PIN).</param>
@@ -32,7 +32,11 @@ public sealed class RemoteAccess
         _clock = clock ?? (() => DateTime.UtcNow);
         Pin = state?.Pin is { Length: PinLength } pin && pin.All(char.IsAsciiDigit) ? pin : NewPin();
         _tokenHashes = state?.TokenHashes.ToList() ?? new();
+        ServerId = state?.ServerId is { Length: 32 } id && id.All(char.IsAsciiHexDigit) ? id : Guid.NewGuid().ToString("N");
     }
+
+    /// <summary>Bleibende Kennung dieses Servers; die Fernseh-App erkennt ihren PC daran wieder. Bleibt auch beim Abmelden aller Geräte.</summary>
+    public string ServerId { get; }
 
     /// <summary>Die PIN, die der Nutzer auf dem Handy eingibt (nur Ziffern).</summary>
     public string Pin { get; private set; }
@@ -44,7 +48,7 @@ public sealed class RemoteAccess
     {
         get
         {
-            lock (_gate) return new RemoteAccessState(Pin, _tokenHashes.ToList());
+            lock (_gate) return new RemoteAccessState(Pin, _tokenHashes.ToList(), ServerId);
         }
     }
 

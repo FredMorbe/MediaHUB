@@ -3,7 +3,7 @@
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:c="clr-namespace:MediaCenter.App.Controls"
         xmlns:p="clr-namespace:MediaCenter.App.Player"
-        Title="Mediacenter" Icon="pack://application:,,,/Assets/app.ico" Width="1500" Height="900" MinWidth="900" MinHeight="600" WindowStartupLocation="CenterScreen"
+        Title="Yunamii Cinema" Icon="pack://application:,,,/Assets/app.ico" Width="1500" Height="900" MinWidth="900" MinHeight="600" WindowStartupLocation="CenterScreen"
         Background="{DynamicResource BgBrush}" FontFamily="{StaticResource BodyFont}"
         TextElement.Foreground="{DynamicResource InkBrush}" UseLayoutRounding="True">
     <Grid x:Name="Shell">
@@ -82,9 +82,9 @@
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <!-- Logo: das App-Symbol (K aus gefalteten Bändern, Assets\logo.png) statt der Wortmarke -->
+                <!-- Logo: das Y aus dem Yunamii-Logo (Assets\logo.png) -->
                 <Border x:Name="Logo" VerticalAlignment="Center" Background="Transparent" Cursor="Hand"
-                        ToolTip="Start" AutomationProperties.Name="Mediacenter Start">
+                        ToolTip="Start" AutomationProperties.Name="Yunamii Cinema Start">
                     <Image Source="/Assets/logo.png" Width="38" Height="38" RenderOptions.BitmapScalingMode="HighQuality"/>
                 </Border>
                 <StackPanel x:Name="NavItems" Grid.Column="1" Orientation="Horizontal" Margin="30,0,0,0"/>

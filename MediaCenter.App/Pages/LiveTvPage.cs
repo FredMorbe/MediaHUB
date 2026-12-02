@@ -305,7 +305,7 @@ public sealed class LiveTvPage : UserControl
 
     private void Remove(LiveSource source)
     {
-        if (!_shell.Confirm("Senderliste entfernen", $"„{source.Name}“ mit ihren {source.ChannelCount} Sendern, Favoriten und dem Programmführer aus dem Mediacenter entfernen? Die Liste beim Anbieter bleibt unberührt.", "Entfernen", danger: true)) return;
+        if (!_shell.Confirm("Senderliste entfernen", $"„{source.Name}“ mit ihren {source.ChannelCount} Sendern, Favoriten und dem Programmführer aus Yunamii Cinema entfernen? Die Liste beim Anbieter bleibt unberührt.", "Entfernen", danger: true)) return;
         _db.RemoveLiveSource(source.Id);
         _filter = new LiveChannelFilter();
         _text = "";

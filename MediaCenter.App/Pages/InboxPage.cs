@@ -22,7 +22,7 @@ public sealed class InboxPage : UserControl
         stack.Children.Add(PageParts.Header("Zuordnen", "Inbox", _model.Inbox.Count == 0
             ? "Neue Dateien, deren Name keine sichere Zuordnung ergibt, erscheinen hier."
             : "Bei diesen Dateien reicht der Name nicht für eine sichere Zuordnung (kein Jahr, keine Folgennummer). Ordne sie zu, dann erscheinen sie in der Bibliothek. " +
-              "Rechtsklick auf eine Datei → „Aus Mediacenter entfernen“ nimmt sie aus der Bibliothek; auf der Festplatte bleibt sie."));
+              "Rechtsklick auf eine Datei → „Aus Yunamii Cinema entfernen“ nimmt sie aus der Bibliothek; auf der Festplatte bleibt sie."));
 
         if (_model.Inbox.Count == 0)
         {
@@ -75,7 +75,7 @@ public sealed class InboxPage : UserControl
         {
             ContextPopup.Show(card, new (string, Action)[]
             {
-                ("Aus Mediacenter entfernen …", () =>
+                ("Aus Yunamii Cinema entfernen …", () =>
                 {
                     if (LibraryActions.RemoveVideo(_shell, video)) _shell.ReloadView();
                 }),

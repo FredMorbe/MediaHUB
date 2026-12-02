@@ -65,26 +65,99 @@ public sealed class OllamaClient(HttpClient http, Uri baseUrl)
     /// <summary>Ob das (geladene) Modell im Grafikspeicher oder auf dem Prozessor läuft – auf der CPU dauert ein Film über eine Stunde.</summary>
     public async Task<ModelPlacement> GetPlacementAsync(string model, CancellationToken ct = default)
     {
-        using var doc = await GetAsync("api/ps", ct);
-        if (!doc.RootElement.TryGetProperty("models", out var models)) return new ModelPlacement(PlacementKind.NotLoaded, 0);
+        var loaded = await GetLoadedAsync(model, ct);
+        if (loaded is null || loaded.SizeBytes <= 0) return new ModelPlacement(PlacementKind.NotLoaded, 0);
 
-        foreach (var m in models.EnumerateArray())
+        var percent = loaded.GpuPercent;
+        return percent switch
         {
-            if (!SameModel(m.GetProperty("name").GetString(), model)) continue;
+            0 => new ModelPlacement(PlacementKind.Cpu, 0),
+            >= 98 => new ModelPlacement(PlacementKind.Gpu, 100),
+            _ => new ModelPlacement(PlacementKind.Mixed, percent),
+        };
+    }
 
-            var size = m.GetProperty("size").GetInt64();
-            var vram = m.TryGetProperty("size_vram", out var v) ? v.GetInt64() : 0;
-            if (size <= 0) return new ModelPlacement(PlacementKind.NotLoaded, 0);
+    /// <summary>Alle gerade geladenen Modelle (<c>/api/ps</c>); leer, wenn keins geladen ist.</summary>
+    public async Task<IReadOnlyList<OllamaLoadedModel>> ListLoadedAsync(CancellationToken ct = default)
+    {
+        using var doc = await GetAsync("api/ps", ct);
+        if (!doc.RootElement.TryGetProperty("models", out var models)) return Array.Empty<OllamaLoadedModel>();
 
-            var percent = (int)Math.Round(100.0 * Math.Min(vram, size) / size);
-            return percent switch
+        return models.EnumerateArray().Select(m => new OllamaLoadedModel(
+            m.GetProperty("name").GetString() ?? "",
+            m.GetProperty("size").GetInt64(),
+            m.TryGetProperty("size_vram", out var v) ? v.GetInt64() : 0,
+            m.TryGetProperty("context_length", out var c) && c.ValueKind == JsonValueKind.Number ? c.GetInt32() : null,
+            m.TryGetProperty("expires_at", out var e) && e.ValueKind == JsonValueKind.String && DateTimeOffset.TryParse(e.GetString(), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var at) ? at : null)).ToList();
+    }
+
+    /// <summary>Das geladene Modell mit diesem Namen; null, wenn es nicht geladen ist.</summary>
+    public async Task<OllamaLoadedModel?> GetLoadedAsync(string model, CancellationToken ct = default) =>
+        (await ListLoadedAsync(ct)).FirstOrDefault(m => SameModel(m.Name, model));
+
+    public async Task<string> GetVersionAsync(CancellationToken ct = default)
+    {
+        using var doc = await GetAsync("api/version", ct);
+        return doc.RootElement.TryGetProperty("version", out var v) && v.GetString() is { } text
+            ? text
+            : throw new OllamaException("Ollama nannte keine Version.");
+    }
+
+    /// <summary>Angaben zum installierten Modell: Größe, Aufbau, Quantisierung, trainierter Kontext, Fähigkeiten.</summary>
+    /// <exception cref="OllamaException">Das Modell ist nicht installiert oder Ollama nicht erreichbar.</exception>
+    public async Task<OllamaModelInfo> GetModelInfoAsync(string model, CancellationToken ct = default)
+    {
+        long disk = 0;
+        DateTimeOffset? modified = null;
+        using (var tags = await GetAsync("api/tags", ct))
+        {
+            if (tags.RootElement.TryGetProperty("models", out var models))
             {
-                0 => new ModelPlacement(PlacementKind.Cpu, 0),
-                >= 98 => new ModelPlacement(PlacementKind.Gpu, 100),
-                _ => new ModelPlacement(PlacementKind.Mixed, percent),
-            };
+                foreach (var m in models.EnumerateArray().Where(m => SameModel(m.GetProperty("name").GetString(), model)))
+                {
+                    disk = m.TryGetProperty("size", out var size) ? size.GetInt64() : 0;
+                    modified = m.TryGetProperty("modified_at", out var at) && DateTimeOffset.TryParse(at.GetString(), System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None, out var parsed) ? parsed : null;
+                }
+            }
         }
-        return new ModelPlacement(PlacementKind.NotLoaded, 0);
+
+        var body = new StringContent(JsonSerializer.Serialize(new { model }, JsonOptions), Encoding.UTF8, "application/json");
+        using var response = await SendAsync(HttpMethod.Post, "api/show", body, ct);
+        var text = await response.Content.ReadAsStringAsync(ct);
+        if (!response.IsSuccessStatusCode) throw ErrorFor(response.StatusCode, text, model);
+
+        try
+        {
+            using var doc = JsonDocument.Parse(text);
+            var root = doc.RootElement;
+            string? Detail(string key) => root.TryGetProperty("details", out var d) && d.TryGetProperty(key, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : null;
+
+            int? trained = null;
+            if (root.TryGetProperty("model_info", out var info) && info.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var p in info.EnumerateObject().Where(p => p.Name.EndsWith(".context_length", StringComparison.Ordinal) && p.Value.ValueKind == JsonValueKind.Number))
+                {
+                    trained = p.Value.GetInt32();
+                }
+            }
+            var capabilities = root.TryGetProperty("capabilities", out var caps) && caps.ValueKind == JsonValueKind.Array
+                ? caps.EnumerateArray().Select(c => c.GetString() ?? "").Where(c => c.Length > 0).ToList()
+                : new List<string>();
+            return new OllamaModelInfo(model, disk, Detail("family"), Detail("parameter_size"), Detail("quantization_level"), Detail("format"), trained, capabilities, modified);
+        }
+        catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
+        {
+            throw new OllamaException($"Ollama lieferte eine unerwartete Antwort: {Shorten(text)}", ex);
+        }
+    }
+
+    /// <summary>Lädt das Modell in den Speicher (ohne etwas zu übersetzen), mit denselben Einstellungen wie eine Übersetzung, damit es danach nicht neu geladen wird.</summary>
+    public async Task LoadModelAsync(string model, CancellationToken ct = default)
+    {
+        var body = new StringContent(
+            JsonSerializer.Serialize(new { model, stream = false, keep_alive = "30m", options = new { num_ctx = ContextTokens } }, JsonOptions), Encoding.UTF8, "application/json");
+        using var response = await SendAsync(HttpMethod.Post, "api/generate", body, ct);
+        if (!response.IsSuccessStatusCode) throw ErrorFor(response.StatusCode, await response.Content.ReadAsStringAsync(ct), model);
     }
 
     public IChatModel Model(string model) => new Chat(this, model);

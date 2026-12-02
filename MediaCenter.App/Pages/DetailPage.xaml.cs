@@ -43,6 +43,7 @@ public partial class DetailPage : UserControl
         BuildWatchedButton();
         BuildEditButton();
         if (_title.Kind == TitleKind.Series) BuildEpisodes();
+        else BuildVersions();
 
         Art.Image = ImageCache.Load(_model.ArtPath(ArtworkOwner.Title, _title.Id, ArtworkKind.Landscape), 1600);
     }
@@ -50,7 +51,9 @@ public partial class DetailPage : UserControl
     private string BuildMeta()
     {
         var basic = _model.MetaOf(_title);
-        if (_title.Kind != TitleKind.Movie || _model.VideosOf(_title.Id).FirstOrDefault() is not { } video) return basic;
+        var movieVideos = _model.VideosOf(_title.Id);
+        if (_title.Kind != TitleKind.Movie || movieVideos.Count == 0) return basic;
+        var video = _model.BestVersion(movieVideos); // liegt der Film mehrfach vor, zählt die Version, die „Abspielen“ startet
 
         var tech = new List<string>();
         if (video.Height is { } height) tech.Add($"{height}p");
@@ -194,12 +197,34 @@ public partial class DetailPage : UserControl
         PlayButton.Content = resume ? "Fortsetzen"
             : _title.Kind == TitleKind.Series && video.Season is { } s && video.Episode is { } e ? $"S{s:00}E{e:00} abspielen"
             : "Abspielen";
-        PlayButton.Click += async (_, _) => await _shell.PlayAsync(video, resume);
-
-        if (!_model.IsOnline(_title.Id))
+        // Das Ziel steht erst beim Klick fest: „Als Standard“ oder „Auf erreichbare Datei umstellen“ ändern es, ohne dass die Seite neu aufgebaut wird.
+        PlayButton.Click += async (_, _) =>
         {
-            OfflineText.Text = "Gerade nicht erreichbar (Laufwerk abgesteckt?)";
-        }
+            if (PlayTarget.For(_model, _title.Id) is { } now) await _shell.PlayAsync(now.Video, now.Resume);
+        };
+        UpdateOfflineText();
+    }
+
+    private void UpdateOfflineText() =>
+        OfflineText.Text = _model.VideosOf(_title.Id).Count > 0 && !_model.IsOnline(_title.Id) ? "Gerade nicht erreichbar (Laufwerk abgesteckt?)" : "";
+
+    // --- Versionen -----------------------------------------------------------------------------------------
+
+    /// <summary>Liegt ein Film in mehreren Dateien (Sprachen, Qualitäten, Kopien auf mehreren Laufwerken), zeigt die Seite sie samt Laufwerk und Zustand.</summary>
+    private void BuildVersions()
+    {
+        Episodes.Children.Clear();
+        UpdateOfflineText();
+        var videos = _model.VideosOf(_title.Id);
+        if (videos.Count < 2) return;
+
+        var header = new TextBlock { Text = "Versionen", FontSize = 38, Margin = new Thickness(0, 14, 0, 4) };
+        header.SetResourceReference(StyleProperty, "DisplayText");
+        Episodes.Children.Add(header);
+        Episodes.Children.Add(PageParts.Muted(
+            $"Dieser Film liegt in {videos.Count} Dateien. „Abspielen“ nimmt eine erreichbare; mit „Als Standard“ legst du fest, welche bevorzugt wird. " +
+            "Ist eine Datei nicht erreichbar (Platte abgesteckt, Datei verschoben), stellt „Auf erreichbare Datei umstellen“ ihren Eintrag samt Fortschritt auf eine andere Version um.", 13));
+        Episodes.Children.Add(PageParts.Card(VersionList.Build(_shell, videos, BuildVersions, withCleanup: true), new Thickness(0, 12, 0, 14)));
     }
 
     // --- Gesehen -------------------------------------------------------------------------------------------
@@ -365,7 +390,7 @@ public partial class DetailPage : UserControl
             AutomationProperties.SetName(edit, "MKV bearbeiten");
             manage.Children.Add(edit);
         }
-        manage.Children.Add(EditAction("Aus Mediacenter entfernen …", () =>
+        manage.Children.Add(EditAction("Aus Yunamii Cinema entfernen …", () =>
         {
             if (LibraryActions.RemoveTitle(_shell, _title.Id)) _shell.Back(); // den Titel gibt es nicht mehr: zurück zur Liste
             return Task.CompletedTask;
@@ -557,6 +582,7 @@ public partial class DetailPage : UserControl
         if (playback is { Watched: true }) details.Add("gesehen");
         else if (playback is { PositionSeconds: > 0 } && video.DurationSeconds is { } total) details.Add($"noch {Math.Max(1, Math.Round((total - playback.PositionSeconds) / 60)):0} min");
         if (!online) details.Add("offline");
+        if (_model.VersionsOf(video).Count > 1) details.Add(System.IO.Path.GetFileNameWithoutExtension(video.RelPath)); // zwei Dateien für dieselbe Folge auseinanderhalten
         var meta = new TextBlock { Text = string.Join(" · ", details), FontSize = 13, Margin = new Thickness(0, 4, 0, 0) };
         meta.SetResourceReference(StyleProperty, "MutedText");
 
@@ -621,7 +647,7 @@ public partial class DetailPage : UserControl
         row.MouseLeftButtonUp += async (_, _) => await _shell.PlayAsync(video, resume: true);
         var menu = new List<(string, Action)>();
         if (canManage && MkvEditor.CanEdit(video.RelPath)) menu.Add(("Bearbeiten …", () => LibraryActions.EditVideo(_shell, video)));
-        if (canManage) menu.Add(("Aus Mediacenter entfernen …", () => RemoveEpisode(video)));
+        if (canManage) menu.Add(("Aus Yunamii Cinema entfernen …", () => RemoveEpisode(video)));
         row.MouseRightButtonUp += (_, e) =>
         {
             if (menu.Count == 0) return;

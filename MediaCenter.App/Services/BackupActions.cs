@@ -14,8 +14,8 @@ public static class BackupActions
         var dialog = new SaveFileDialog
         {
             Title = "Sicherung speichern",
-            Filter = "Mediacenter-Sicherung (*.zip)|*.zip",
-            FileName = $"mediacenter-sicherung-{DateTime.Now:yyyy-MM-dd}.zip",
+            Filter = "Yunamii-Cinema-Sicherung (*.zip)|*.zip",
+            FileName = $"yunamii-cinema-sicherung-{DateTime.Now:yyyy-MM-dd}.zip",
             DefaultExt = ".zip",
             OverwritePrompt = true,
         };
@@ -39,7 +39,7 @@ public static class BackupActions
     /// <summary>Wählt eine Sicherung, bereitet sie vor und startet die App nach Rückfrage neu; eingespielt wird beim Start.</summary>
     public static void Restore(IShell shell)
     {
-        var dialog = new OpenFileDialog { Title = "Sicherung wählen", Filter = "Mediacenter-Sicherung (*.zip)|*.zip", CheckFileExists = true };
+        var dialog = new OpenFileDialog { Title = "Sicherung wählen", Filter = "Yunamii-Cinema-Sicherung (*.zip)|*.zip", CheckFileExists = true };
         if (dialog.ShowDialog() != true) return;
 
         BackupManifest manifest;
@@ -54,7 +54,7 @@ public static class BackupActions
         }
 
         var question = new StringBuilder()
-            .AppendLine($"Sicherung vom {manifest.CreatedUtc.ToLocalTime():dd.MM.yyyy HH:mm} (Mediacenter {manifest.AppVersion}) wiederherstellen?")
+            .AppendLine($"Sicherung vom {manifest.CreatedUtc.ToLocalTime():dd.MM.yyyy HH:mm} (Yunamii Cinema {manifest.AppVersion}) wiederherstellen?")
             .AppendLine()
             .AppendLine("• Fortschritt, Playlists, „Meine Liste“, Sammlungen, eigene Namen, Infotexte, Einstellungen, selbst gewählte Poster und gespeicherte Untertitel werden durch den Stand der Sicherung ersetzt.")
             .AppendLine("• Der jetzige Stand wird nicht gelöscht, sondern in einen Ordner „vor-wiederherstellung-…“ im Datenordner verschoben.")

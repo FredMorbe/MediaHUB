@@ -96,7 +96,7 @@ public sealed class AppServices : IDisposable
             }
         }
         var access = new RemoteAccess(state);
-        if (state is null || state.Pin != access.Pin) SaveRemoteAccess(access); // die neue PIN merken
+        if (state is null || state.Pin != access.Pin || state.ServerId != access.ServerId) SaveRemoteAccess(access); // neue PIN oder Kennung merken
         access.Changed += () => SaveRemoteAccess(access);
         return access;
     }
@@ -109,11 +109,26 @@ public sealed class AppServices : IDisposable
         File.Move(temp, RemoteFile, overwrite: true);
     }
 
+    /// <summary>Der Server wurde gestartet oder angehalten, oder seine Einstellungen haben sich geändert (Symbol im Infobereich).</summary>
+    public event Action? HomeServerChanged;
+
     /// <summary>
     /// Bringt den Heimnetz-Server in den Zustand der Einstellungen: starten, mit neuem Anschluss neu starten oder anhalten.
-    /// Gibt eine Fehlermeldung zurück, wenn er nicht starten konnte (Anschluss belegt), sonst null.
+    /// Gibt eine Fehlermeldung zurück, wenn er oder die Gerätesuche nicht starten konnte (Anschluss belegt), sonst null.
     /// </summary>
     public async Task<string?> ApplyHomeServerAsync()
+    {
+        try
+        {
+            return await ApplyHomeServerCoreAsync();
+        }
+        finally
+        {
+            HomeServerChanged?.Invoke();
+        }
+    }
+
+    private async Task<string?> ApplyHomeServerCoreAsync()
     {
         if (!Settings.HomeServer)
         {
@@ -128,7 +143,7 @@ public sealed class AppServices : IDisposable
         try
         {
             await _remote.StartAsync(Settings.HomeServerPort, Settings.HomeServerLan);
-            return null;
+            return _remote.DiscoveryProblem;
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
         {

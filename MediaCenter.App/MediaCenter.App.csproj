@@ -5,15 +5,27 @@
     <!-- 10.0.19041 gibt Zugriff auf die Windows-Mediensteuerung (Medientasten, Lautstärke-Anzeige) -->
     <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
     <UseWPF>true</UseWPF>
+    <!-- Nur für das Symbol im Infobereich (NotifyIcon); die Namensräume werden unten nicht global eingebunden. -->
+    <UseWindowsForms>true</UseWindowsForms>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>MediaCenter</AssemblyName>
+    <!-- Sichtbarer Name (Explorer, Firewall-Abfrage, Task-Manager). Die EXE heißt weiter MediaCenter.exe, damit Firewall-Regeln, Autostart
+         und Skripte gültig bleiben. -->
+    <Product>Yunamii Cinema</Product>
+    <AssemblyTitle>Yunamii Cinema</AssemblyTitle>
+    <Company>Yunamii Software Studio</Company>
     <RootNamespace>MediaCenter.App</RootNamespace>
     <!-- Die Version der App; bei jeder neuen Version auch einen Eintrag in Services\Changelog.cs anlegen. -->
-    <Version>0.17.5</Version>
-    <!-- Erzeugt von Assets\make_icon.py -->
+    <Version>0.20.2</Version>
+    <!-- Erzeugt von Assets\make_icon.py aus design\brand\yunamii-logo.png -->
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <Using Remove="System.Drawing" />
+    <Using Remove="System.Windows.Forms" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\MediaCenter.Core\MediaCenter.Core.csproj" />

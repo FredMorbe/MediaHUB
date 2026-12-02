@@ -199,7 +199,7 @@ public sealed class PlaylistPage : UserControl
         menu.Add(("Zur Warteschlange hinzufügen", async () => await AudioQueues.EnqueueTracksAsync(_shell, new[] { track }, next: false)));
         menu.Add(("Song bearbeiten …", () => MusicRenamePage.ShowTrack(_shell, track.TrackId)));
         menu.Add(("Tags in der Datei ändern …", () => TagEditorPage.ShowTrack(_shell, track.TrackId)));
-        menu.Add(("Aus Mediacenter entfernen …", () => LibraryActions.RemoveTracks(_shell, new[] { track }, $"Den Titel „{track.Title}“")));
+        menu.Add(("Aus Yunamii Cinema entfernen …", () => LibraryActions.RemoveTracks(_shell, new[] { track }, $"Den Titel „{track.Title}“")));
         menu.Add(("Aus Playlist entfernen", () =>
         {
             _model.Db.RemoveTrackFromPlaylist(_id, track.TrackId);

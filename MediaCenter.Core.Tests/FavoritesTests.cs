@@ -124,7 +124,7 @@ public sealed class FavoritesTests : IDisposable
         {
             connection.Open();
             using var cmd = connection.CreateCommand();
-            cmd.CommandText = "DROP TABLE track_favorites; PRAGMA user_version = 25;";
+            cmd.CommandText = "DROP TABLE preferred_versions; DROP TABLE track_favorites; PRAGMA user_version = 25;";
             cmd.ExecuteNonQuery();
         }
         SqliteConnection.ClearAllPools();

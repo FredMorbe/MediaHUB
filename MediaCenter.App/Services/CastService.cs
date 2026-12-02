@@ -223,7 +223,7 @@ public sealed class CastService : IAsyncDisposable
         await Task.Delay(FirewallHintAfter);
         if (generation == _generation && _token == token && _server.RequestCount(token) == 0)
         {
-            Failed?.Invoke("Der Fernseher erreicht diesen PC nicht. Meist blockt die Windows-Firewall: Zugriff für „MediaCenter“ im privaten Netzwerk erlauben (und prüfen, dass das Netzwerk als „privat“ gilt).");
+            Failed?.Invoke("Der Fernseher erreicht diesen PC nicht. Meist blockt die Windows-Firewall: Zugriff für „Yunamii Cinema“ im privaten Netzwerk erlauben (und prüfen, dass das Netzwerk als „privat“ gilt).");
         }
     }
 

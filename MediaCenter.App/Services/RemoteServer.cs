@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Net;
@@ -8,6 +9,7 @@ using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Json;
+using Microsoft.AspNetCore.Server.Kestrel.Core.Features;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
@@ -36,6 +38,9 @@ public interface IRemoteHost
     void SeekTo(double seconds);
 
     void SetVolume(double volume);
+
+    /// <summary>Ein Gerät hat Fortschritt, „gesehen“ oder die Merkliste geändert (die Datenbank ist schon geschrieben): die Oberfläche zieht nach.</summary>
+    void LibraryChangedRemotely();
 }
 
 /// <summary>Ein Befehl der Fernbedienung: eine Controller-Taste, eine Player-Aktion, eine Stelle oder eine Lautstärke.</summary>
@@ -43,11 +48,12 @@ public sealed record RemoteCommand(string? Press, string? Action, bool? Large, d
 
 /// <summary>
 /// Der Medienserver im Heimnetz: eine kleine Weboberfläche fürs Handy mit Fernbedienung (Player und Bibliothek der App steuern), Bibliothek durchsuchen,
-/// auf dem PC abspielen und im Browser anschauen (MP4 unverändert, sonst von ffmpeg umgewandelt). Standardmäßig aus; der Zugang läuft über eine PIN
+/// auf dem PC abspielen und im Browser anschauen (MP4 unverändert, sonst von ffmpeg umgewandelt), dazu die Schnittstelle für die Fernseh-App
+/// (RemoteServer.Tv.cs, beschrieben in docs\tv-api.md) samt Gerätesuche. Standardmäßig aus; der Zugang läuft über eine PIN
 /// (<see cref="RemoteAccess"/>). Die Verbindung ist unverschlüsselt (HTTP) und gehört ins eigene Heimnetz; der Server zeigt die Bibliothek des gerade
 /// gewählten Profils, im Kinderprofil also nur dessen Titel.
 /// </summary>
-public sealed class RemoteServer(IRemoteHost host, RemoteAccess access) : IAsyncDisposable
+public sealed partial class RemoteServer(IRemoteHost host, RemoteAccess access) : IAsyncDisposable
 {
     private const string CookieName = "mc";
 
@@ -55,6 +61,16 @@ public sealed class RemoteServer(IRemoteHost host, RemoteAccess access) : IAsync
     private readonly SemaphoreSlim _transcodes = new(2, 2);
 
     private WebApplication? _app;
+
+    /// <summary>Wann zuletzt ein Gerät Video geholt hat: danach richtet sich die Standby-Sperre.</summary>
+    private readonly StreamActivity _activity = new();
+
+    private DiscoveryResponder? _discovery;
+    private KeepAwake? _awake;
+    private Timer? _awakeTimer;
+
+    /// <summary>Warum die Fernseh-App den PC nicht von selbst finden kann; null, solange die Suche läuft. Der Server selbst ist davon unberührt.</summary>
+    public string? DiscoveryProblem { get; private set; }
 
     public bool Running => _app is not null;
 
@@ -102,15 +118,65 @@ public sealed class RemoteServer(IRemoteHost host, RemoteAccess access) : IAsync
         _app = app;
         Port = port;
         Lan = lan;
+        StartDiscovery();
+        StartKeepAwake();
     }
 
     public async Task StopAsync()
     {
         var app = _app;
         _app = null;
+        if (_awakeTimer is not null) await _awakeTimer.DisposeAsync();
+        _awakeTimer = null;
+        _awake?.Dispose();
+        _awake = null;
+        if (_discovery is not null) await _discovery.DisposeAsync();
+        _discovery = null;
         if (app is null) return;
-        await app.StopAsync();
+
+        // Ein laufender Stream hielte das Anhalten sonst bis zu 30 Sekunden auf: nach zwei Sekunden werden die Verbindungen getrennt.
+        using var grace = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+        await app.StopAsync(grace.Token);
         await app.DisposeAsync();
+    }
+
+    private void StartDiscovery()
+    {
+        DiscoveryProblem = null;
+        var answer = new DiscoveryAnswer("MediaCenter", DiscoveryResponder.ApiVersion, access.ServerId, Environment.MachineName, Port, AppInfo.Version);
+        try
+        {
+            _discovery = DiscoveryResponder.Start(Lan ? IPAddress.Any : IPAddress.Loopback, DiscoveryResponder.DefaultPort, answer, ex =>
+            {
+                ErrorLog.Write("Gerätesuche", ex);
+                DiscoveryProblem = $"Die Gerätesuche ist ausgefallen: {ex.Message}";
+            });
+        }
+        catch (SocketException ex)
+        {
+            ErrorLog.Write("Gerätesuche", ex);
+            DiscoveryProblem = $"Der Fernseher kann den PC nicht von selbst finden: UDP-Anschluss {DiscoveryResponder.DefaultPort} ist belegt oder gesperrt ({ex.Message})";
+        }
+    }
+
+    private void StartKeepAwake()
+    {
+        var awake = new KeepAwake();
+        var reported = false;
+        _awake = awake;
+        _awakeTimer = new Timer(_ =>
+        {
+            try
+            {
+                awake.Set(_activity.Recent);
+            }
+            catch (Win32Exception ex)
+            {
+                // Aus einem Zeitgeber heraus: einmal protokollieren; ein Wurf beendete die App.
+                if (!reported) ErrorLog.Write("Standby-Sperre", ex);
+                reported = true;
+            }
+        }, null, TimeSpan.Zero, TimeSpan.FromSeconds(15));
     }
 
     public async ValueTask DisposeAsync() => await StopAsync();
@@ -130,7 +196,7 @@ public sealed class RemoteServer(IRemoteHost host, RemoteAccess access) : IAsync
             headers["Content-Security-Policy"] = "default-src 'self'; img-src 'self' data:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'";
 
             var path = context.Request.Path.Value ?? "/";
-            var isLogin = HttpMethods.IsPost(context.Request.Method) && path == "/api/login";
+            var isLogin = HttpMethods.IsPost(context.Request.Method) && path is "/api/login" or "/api/tv/pair";
             var isPublic = HttpMethods.IsGet(context.Request.Method) && PublicPages.Contains(path);
             // Schreibende Aufrufe nur mit eigenem Kopf: eine fremde Webseite kann ihn ohne Vorabfrage nicht mitschicken.
             if (HttpMethods.IsPost(context.Request.Method) && context.Request.Headers["X-MC"] != "1")
@@ -152,7 +218,12 @@ public sealed class RemoteServer(IRemoteHost host, RemoteAccess access) : IAsync
         app.MapGet("/app.css", () => Page("app.css", "text/css; charset=utf-8"));
         app.MapGet("/manifest.webmanifest", () => Page("manifest.webmanifest", "application/manifest+json"));
         app.MapGet("/icon.png", () => Page("icon.png", "image/png"));
-        app.MapGet("/api/info", () => Results.Json(new { name = "Mediacenter", version = AppInfo.Version }));
+        app.MapGet("/api/info", () => Results.Json(new
+        {
+            name = "Mediacenter", version = AppInfo.Version, api = DiscoveryResponder.ApiVersion, serverId = access.ServerId, serverName = Environment.MachineName,
+        }));
+
+        MapTvRoutes(app);
 
         app.MapPost("/api/login", async (HttpContext context) =>
         {
@@ -167,11 +238,7 @@ public sealed class RemoteServer(IRemoteHost host, RemoteAccess access) : IAsync
                 });
                 return Results.Json(new { ok = true });
             }
-            if (login.LockedFor is { } wait)
-            {
-                return Results.Json(new { ok = false, error = $"Zu viele falsche Eingaben. Bitte in {Math.Ceiling(wait.TotalMinutes)} Minuten noch einmal versuchen.", lockedSeconds = (int)wait.TotalSeconds }, statusCode: StatusCodes.Status429TooManyRequests);
-            }
-            return Results.Json(new { ok = false, error = "Die PIN stimmt nicht." }, statusCode: StatusCodes.Status401Unauthorized);
+            return LoginFailed(login);
         });
 
         app.MapPost("/api/logout", (HttpContext context) =>
@@ -291,8 +358,11 @@ public sealed class RemoteServer(IRemoteHost host, RemoteAccess access) : IAsync
                 var watched = body.Watched || (video.DurationSeconds is > 0 && body.Position / video.DurationSeconds >= 0.92);
                 if (watched) model.Db.SavePlayback(video.VideoId, 0, watched: true);
                 else if (body.Position >= 30) model.Db.SavePlayback(video.VideoId, body.Position, watched: false);
+                else return true; // zu früh zum Merken
+                host.LibraryChangedRemotely();
                 return true;
             });
+            _activity.Touch();
             return saved ? Results.Json(new { ok = true }) : Results.NotFound(new { error = "Video nicht gefunden." });
         });
 
@@ -326,6 +396,15 @@ public sealed class RemoteServer(IRemoteHost host, RemoteAccess access) : IAsync
     private sealed record PlayBody(long VideoId, bool? Resume);
 
     private sealed record ProgressBody(long VideoId, double Position, bool Watched);
+
+    private static IResult LoginFailed(RemoteLogin login)
+    {
+        if (login.LockedFor is { } wait)
+        {
+            return Results.Json(new { ok = false, error = $"Zu viele falsche Eingaben. Bitte in {Math.Ceiling(wait.TotalMinutes)} Minuten noch einmal versuchen.", lockedSeconds = (int)wait.TotalSeconds }, statusCode: StatusCodes.Status429TooManyRequests);
+        }
+        return Results.Json(new { ok = false, error = "Die PIN stimmt nicht." }, statusCode: StatusCodes.Status401Unauthorized);
+    }
 
     private static string? TokenOf(HttpContext context)
     {
@@ -409,9 +488,33 @@ public sealed class RemoteServer(IRemoteHost host, RemoteAccess access) : IAsync
         }
 
         var plan = WebStreamPlanner.Decide(probe, path, preferences);
-        if (plan.Direct) return Results.File(path, "video/mp4", enableRangeProcessing: true);
+        if (plan.Direct) return SendFile(context, path, "video/mp4");
 
-        var start = double.TryParse(context.Request.Query["start"], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var seconds) && seconds > 0 ? seconds : 0;
+        var arguments = WebStreamPlanner.FfmpegArguments(plan, path, StartOf(context));
+        return await PipeFfmpeg(context, arguments, "video/mp4", plan.Description);
+    }
+
+    private static double StartOf(HttpContext context) =>
+        double.TryParse(context.Request.Query["start"], System.Globalization.NumberStyles.Float, System.Globalization.CultureInfo.InvariantCulture, out var seconds)
+        && seconds > 0 && double.IsFinite(seconds) ? seconds : 0;
+
+    /// <summary>Die Datei unverändert mit Bereichsabrufen. Ein pausierter Player liest nicht weiter; Kestrel soll die Verbindung deshalb nicht kappen.</summary>
+    private IResult SendFile(HttpContext context, string path, string contentType)
+    {
+        AllowPause(context);
+        var info = new FileInfo(path);
+        var file = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete, 128 * 1024, FileOptions.Asynchronous | FileOptions.SequentialScan);
+        return Results.Stream(new ActivityStream(file, _activity), contentType, lastModified: info.LastWriteTimeUtc, enableRangeProcessing: true);
+    }
+
+    private static void AllowPause(HttpContext context)
+    {
+        if (context.Features.Get<IHttpMinResponseDataRateFeature>() is { } rate) rate.MinDataRate = null;
+    }
+
+    /// <summary>Startet ffmpeg und reicht seine Ausgabe an das Gerät weiter, bis das Video endet oder das Gerät die Verbindung schließt.</summary>
+    private async Task<IResult> PipeFfmpeg(HttpContext context, IReadOnlyList<string> arguments, string contentType, string description)
+    {
         if (!await _transcodes.WaitAsync(0))
         {
             return Results.Json(new { error = "Es laufen schon zwei Umwandlungen. Bitte kurz warten." }, statusCode: StatusCodes.Status503ServiceUnavailable);
@@ -420,7 +523,9 @@ public sealed class RemoteServer(IRemoteHost host, RemoteAccess access) : IAsync
         Process? process = null;
         try
         {
-            process = StartFfmpeg(WebStreamPlanner.FfmpegArguments(plan, path, start));
+            AllowPause(context);
+            _activity.Touch();
+            process = StartFfmpeg(arguments);
             var errors = new StringBuilder();
             process.ErrorDataReceived += (_, e) =>
             {
@@ -439,11 +544,14 @@ public sealed class RemoteServer(IRemoteHost host, RemoteAccess access) : IAsync
                 return Results.Json(new { error = $"ffmpeg konnte das Video nicht umwandeln: {errors}".Trim() }, statusCode: StatusCodes.Status500InternalServerError);
             }
 
-            context.Response.ContentType = "video/mp4";
+            context.Response.ContentType = contentType;
             context.Response.Headers.CacheControl = "no-store";
-            context.Response.Headers["X-Stream-Plan"] = Uri.EscapeDataString(plan.Description);
-            await context.Response.Body.WriteAsync(buffer.AsMemory(0, first), context.RequestAborted);
-            await process.StandardOutput.BaseStream.CopyToAsync(context.Response.Body, context.RequestAborted);
+            context.Response.Headers["X-Stream-Plan"] = Uri.EscapeDataString(description);
+            for (var read = first; read > 0; read = await process.StandardOutput.BaseStream.ReadAsync(buffer, context.RequestAborted))
+            {
+                _activity.Touch();
+                await context.Response.Body.WriteAsync(buffer.AsMemory(0, read), context.RequestAborted);
+            }
             return Results.Empty;
         }
         catch (OperationCanceledException) when (context.RequestAborted.IsCancellationRequested)
