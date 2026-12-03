@@ -17,7 +17,7 @@
     <Company>Yunamii Software Studio</Company>
     <RootNamespace>MediaCenter.App</RootNamespace>
     <!-- Die Version der App; bei jeder neuen Version auch einen Eintrag in Services\Changelog.cs anlegen. -->
-    <Version>0.20.3</Version>
+    <Version>0.20.4</Version>
     <!-- Erzeugt von Assets\make_icon.py aus design\brand\yunamii-logo.png -->
     <ApplicationIcon>Assets\app.ico</ApplicationIcon>
   </PropertyGroup>

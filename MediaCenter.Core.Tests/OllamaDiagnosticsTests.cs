@@ -177,6 +177,20 @@ public sealed class OllamaDiagnosticsTests
         Assert.Contains(missed, d => d.Level == DiagnosisLevel.Warning && d.CanRestart);
     }
 
+    [Fact]
+    public void A_search_that_is_still_running_is_not_a_missed_card()
+    {
+        var justStarted = new OllamaDiscovery(null, Array.Empty<DiscoveredDevice>());
+        var integratedOnly = new OllamaDiscovery(null, new[] { new DiscoveredDevice("Vulkan", "Intel(R) Arc(TM) 140T GPU", null, true) });
+
+        foreach (var running in new[] { justStarted, integratedOnly })
+        {
+            Assert.False(running.IsComplete);
+            Assert.False(Assert.Single(OllamaDiagnosis.Evaluate(null, Qwen, new[] { Rtx }, running)).CanRestart);
+        }
+        Assert.True(NoNvidia.IsComplete);
+    }
+
     // --- Ollama-Abfragen -----------------------------------------------------------------------------------
 
     private sealed class Handler(Func<HttpRequestMessage, HttpResponseMessage> respond) : HttpMessageHandler

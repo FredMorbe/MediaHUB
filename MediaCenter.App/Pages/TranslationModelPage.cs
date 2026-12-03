@@ -392,12 +392,14 @@ public sealed class TranslationModelPage : UserControl, IModalContent
         Say("Ollama wird neu gestartet … (etwa eine halbe Minute)");
         try
         {
-            await OllamaProcess.RestartAsync(_shell.Services.Ollama());
+            var found = await OllamaProcess.RestartAsync(_shell.Services.Ollama());
             _infoCache.Clear();
-            var found = ReadDiscovery();
-            Say(found is { FoundGpu: true }
-                ? $"Ollama läuft wieder und hat die Grafikkarte gefunden: {string.Join(", ", found.Devices.Where(d => !d.Integrated).Select(d => d.Description))}."
-                : "Ollama läuft wieder, hat aber weiterhin keine Grafikkarte gefunden (Details unten und im Log).");
+            Say(found switch
+            {
+                null => "Ollama läuft wieder. Was die Grafikkarten-Suche ergeben hat, steht noch nicht im Log.",
+                { FoundGpu: true } => $"Ollama läuft wieder und hat die Grafikkarte gefunden: {string.Join(", ", found.Devices.Where(d => !d.Integrated).Select(d => d.Description))}.",
+                _ => "Ollama läuft wieder, hat aber weiterhin keine Grafikkarte gefunden (Details unten und im Log).",
+            });
         }
         catch (Exception ex) when (ex is InvalidOperationException or ArgumentException)
         {

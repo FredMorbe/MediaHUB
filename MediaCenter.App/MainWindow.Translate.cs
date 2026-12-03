@@ -61,6 +61,9 @@ public partial class MainWindow
                 }
             }
 
+            _overlay.SetTranslateState(true, "Prüfe die Grafikkarte …");
+            await OfferOllamaRestartAsync(ollama, targets.Select(t => Services.Settings.ModelFor(t)!).Distinct().ToList(), cts.Token);
+
             _overlay.SetTranslateState(true, "Lese den Untertitel …");
             var cues = track.File is { } file
                 ? await Services.SubtitleText.FromFileAsync(file, cts.Token)
@@ -97,6 +100,56 @@ public partial class MainWindow
 
         _overlay.SetTranslateState(false, message);
         PlayerNotice(message, isError);
+    }
+
+    /// <summary>
+    /// Fragt vor der Übersetzung, ob Ollama neu gestartet werden soll, wenn es sonst auf dem Prozessor rechnet und ein Neustart das beheben dürfte.
+    /// Kehrt zurück, sobald nichts mehr dagegen spricht oder der Nutzer trotzdem übersetzen will.
+    /// </summary>
+    private async Task OfferOllamaRestartAsync(OllamaClient ollama, IReadOnlyList<string> models, CancellationToken ct)
+    {
+        if (!OllamaProcess.CanRestart(ollama.BaseUrl)) return;
+
+        var restarted = false;
+        while (true)
+        {
+            Diagnosis? problem;
+            try
+            {
+                problem = await FindRestartProblemAsync(ollama, models, ct);
+            }
+            catch (Exception ex) when (ex is OllamaException or InvalidDataException or IOException or UnauthorizedAccessException)
+            {
+                // Die Prüfung ist eine Zusatzhilfe; ohne sie wird übersetzt, aber nicht stillschweigend.
+                PlayerNotice($"Ob Ollama die Grafikkarte nutzt, ließ sich nicht prüfen: {ex.Message}", isError: true);
+                return;
+            }
+            if (problem is null) return;
+
+            var text = restarted ? $"Auch nach dem Neustart: {problem.Text}" : problem.Text;
+            if (_playing is null) throw new InvalidOperationException($"{text} Die Übersetzung wurde nicht gestartet.");
+
+            _overlay.SetTranslateState(true, "Die Übersetzung wartet auf deine Entscheidung.");
+            if (!await _overlay.AskOllamaRestartAsync(text, ct)) return;
+
+            _overlay.SetTranslateState(true, "Ollama wird neu gestartet … (etwa eine halbe Minute)");
+            var found = await OllamaProcess.RestartAsync(ollama, ct);
+            restarted = true;
+            if (found is null) PlayerNotice("Ollama läuft wieder. Was die Grafikkarten-Suche ergeben hat, steht nicht im Log.", isError: false);
+        }
+    }
+
+    /// <summary>Die erste Diagnose, bei der ein Neustart von Ollama helfen dürfte; null, wenn es keine gibt.</summary>
+    private static async Task<Diagnosis?> FindRestartProblemAsync(OllamaClient ollama, IReadOnlyList<string> models, CancellationToken ct)
+    {
+        var gpus = (await NvidiaSmi.QueryAsync(ct)).Gpus;
+        var discovery = OllamaLog.ReadLastDiscovery();
+        foreach (var model in models)
+        {
+            var loaded = await ollama.GetLoadedAsync(model, ct);
+            if (OllamaDiagnosis.Evaluate(loaded, null, gpus, discovery).FirstOrDefault(d => d.CanRestart) is { } problem) return problem;
+        }
+        return null;
     }
 
     /// <summary>Übersetzt in eine Zielsprache und speichert das Ergebnis; liefert den Pfad der gespeicherten Datei.</summary>

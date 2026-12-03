@@ -423,6 +423,9 @@ public partial class MainWindow
             return;
         }
 
+        // Eine offene Rückfrage der Übersetzung wäre ohne Player nicht mehr zu beantworten.
+        if (_overlay.IsAwaitingRestartChoice) _translateCts?.Cancel();
+
         _idleTimer.Stop();
         _saveTimer.Stop();
         CancelNextCountdown(declined: false);

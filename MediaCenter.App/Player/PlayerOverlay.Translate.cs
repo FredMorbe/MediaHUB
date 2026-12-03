@@ -16,8 +16,17 @@ public partial class PlayerOverlay
     private readonly Button _translateStart = new() { Content = "Übersetzen", Foreground = Brushes.White, Padding = new Thickness(18, 8, 18, 8), Margin = new Thickness(0, 14, 8, 0) };
     private readonly Button _translateCancel = new() { Content = "Abbrechen", Foreground = Brushes.White, Padding = new Thickness(18, 8, 18, 8), Margin = new Thickness(0, 4, 0, 0), Visibility = Visibility.Collapsed, HorizontalAlignment = HorizontalAlignment.Left };
     private readonly Button _translateClose = new() { Content = "Schließen", Foreground = Brushes.White, Padding = new Thickness(18, 8, 18, 8), Margin = new Thickness(0, 14, 0, 0) };
+    private readonly StackPanel _translateChoices = new();
+    private readonly StackPanel _restartChoice = new() { Margin = new Thickness(0, 14, 0, 4), Visibility = Visibility.Collapsed };
+    private readonly TextBlock _restartText = new() { FontSize = 13, TextWrapping = TextWrapping.Wrap, MaxWidth = 480, Foreground = Brushes.White };
+    private readonly Button _restartNow = new() { Content = "Ollama neu starten", Foreground = Brushes.White, Padding = new Thickness(18, 8, 18, 8), Margin = new Thickness(0, 12, 8, 0) };
+    private readonly Button _restartSkip = new() { Content = "Trotzdem übersetzen", Foreground = Brushes.White, Padding = new Thickness(18, 8, 18, 8), Margin = new Thickness(0, 12, 0, 0) };
+    private TaskCompletionSource<bool>? _restartAnswer;
     private bool _translateRunning;
     private bool _translateBuilt;
+
+    /// <summary>Ob gerade die Frage nach dem Neustart von Ollama offen ist.</summary>
+    public bool IsAwaitingRestartChoice => _restartAnswer is not null;
 
     /// <summary>Starten der Übersetzung: Spur-Id der Quelle und die gewählten Zielsprachen (<see cref="TranslationTarget.Id"/>).</summary>
     public event Action<int, IReadOnlyList<string>>? TranslateRequested;
@@ -71,12 +80,24 @@ public partial class PlayerOverlay
         buttons.Children.Add(_translateStart);
         buttons.Children.Add(_translateClose);
 
+        _restartNow.SetResourceReference(StyleProperty, "PrimaryButton");
+        _restartSkip.SetResourceReference(StyleProperty, "GhostButton");
+        AutomationProperties.SetName(_restartNow, "Ollama neu starten und übersetzen");
+        AutomationProperties.SetName(_restartSkip, "Trotzdem übersetzen");
+        _restartNow.Click += (_, _) => _restartAnswer?.TrySetResult(true);
+        _restartSkip.Click += (_, _) => _restartAnswer?.TrySetResult(false);
+        _restartChoice.Children.Add(_restartText);
+        _restartChoice.Children.Add(new WrapPanel { Children = { _restartNow, _restartSkip } });
+
+        _translateChoices.Children.Add(Label("Quelle"));
+        _translateChoices.Children.Add(new ScrollViewer { Content = _sourceList, MaxHeight = 220, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled });
+        _translateChoices.Children.Add(Label("Übersetzen nach"));
+        _translateChoices.Children.Add(_targetList);
+        _translateChoices.Children.Add(buttons);
+
         TranslateContent.Children.Add(heading);
-        TranslateContent.Children.Add(Label("Quelle"));
-        TranslateContent.Children.Add(new ScrollViewer { Content = _sourceList, MaxHeight = 220, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled });
-        TranslateContent.Children.Add(Label("Übersetzen nach"));
-        TranslateContent.Children.Add(_targetList);
-        TranslateContent.Children.Add(buttons);
+        TranslateContent.Children.Add(_translateChoices);
+        TranslateContent.Children.Add(_restartChoice);
         TranslateContent.Children.Add(_translateBar);
         TranslateContent.Children.Add(_translateCancel);
         TranslateContent.Children.Add(_translateStatus);
@@ -95,6 +116,34 @@ public partial class PlayerOverlay
         ColorPanel.Visibility = Visibility.Collapsed;
         if (!_translateRunning) FillTranslateChoices();
         TranslatePanel.Visibility = Visibility.Visible;
+    }
+
+    /// <summary>
+    /// Zeigt im Übersetzungs-Panel, warum Ollama auf dem Prozessor rechnen würde, und wartet auf die Entscheidung: true = Ollama neu starten,
+    /// false = trotzdem übersetzen. Die Frage steht im Panel, weil Dialoge des Hauptfensters unter dem Video lägen.
+    /// </summary>
+    /// <exception cref="OperationCanceledException">Die Übersetzung wurde abgebrochen, bevor die Frage beantwortet war.</exception>
+    public async Task<bool> AskOllamaRestartAsync(string warning, CancellationToken ct)
+    {
+        ShowTranslatePanel();
+        SearchPanel.Visibility = Visibility.Collapsed;
+
+        var answer = new TaskCompletionSource<bool>();
+        _restartAnswer = answer;
+        _restartText.Text = $"{warning} Beim Neustart werden alle geladenen Modelle entladen.";
+        // Quelle und Zielsprachen sind jetzt fest; ohne sie passt die Frage auch in kleine Fenster.
+        _translateChoices.Visibility = Visibility.Collapsed;
+        _restartChoice.Visibility = Visibility.Visible;
+        try
+        {
+            using (ct.Register(() => answer.TrySetCanceled(ct))) return await answer.Task;
+        }
+        finally
+        {
+            _restartAnswer = null;
+            _restartChoice.Visibility = Visibility.Collapsed;
+            _translateChoices.Visibility = Visibility.Visible;
+        }
     }
 
     private void FillTranslateChoices()

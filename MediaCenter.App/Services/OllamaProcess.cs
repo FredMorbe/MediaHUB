@@ -20,8 +20,12 @@ public static class OllamaProcess
     /// <summary>Nur ein Ollama auf diesem Rechner lässt sich neu starten.</summary>
     public static bool CanRestart(Uri url) => url.IsLoopback;
 
+    /// <summary>Wie lange nach der ersten Antwort auf das Ergebnis der Grafikkarten-Suche im Log gewartet wird.</summary>
+    private static readonly TimeSpan DiscoveryTimeout = TimeSpan.FromSeconds(40);
+
+    /// <returns>Was der neu gestartete Server bei der Grafikkarten-Suche gefunden hat; null, wenn das Log darüber nichts hergibt.</returns>
     /// <exception cref="InvalidOperationException">Ollama ließ sich nicht beenden, nicht finden oder antwortet nach dem Start nicht.</exception>
-    public static async Task RestartAsync(OllamaClient client, CancellationToken ct = default)
+    public static async Task<OllamaDiscovery?> RestartAsync(OllamaClient client, CancellationToken ct = default)
     {
         if (!CanRestart(client.BaseUrl)) throw new InvalidOperationException($"Ollama läuft nicht auf diesem Rechner ({client.BaseUrl}); ein Neustart ist nur lokal möglich.");
 
@@ -31,6 +35,7 @@ public static class OllamaProcess
         var launch = PathOf(tray) ?? DefaultTrayPath()
             ?? throw new InvalidOperationException("Die Ollama-App wurde nicht gefunden (weder laufend noch unter %LOCALAPPDATA%\\Programs\\Ollama).");
 
+        var restartedAt = DateTimeOffset.Now;
         // Zuerst die Tray-App, sonst startet sie den beendeten Server sofort neu, während er noch nicht ganz weg ist.
         Stop(tray);
         Stop(servers);
@@ -53,7 +58,7 @@ public static class OllamaProcess
                 try
                 {
                     await client.GetVersionAsync(timeout.Token);
-                    return;
+                    break;
                 }
                 catch (OllamaException)
                 {
@@ -66,6 +71,26 @@ public static class OllamaProcess
         {
             throw new InvalidOperationException($"Ollama antwortet {StartTimeout.TotalSeconds:0} Sekunden nach dem Start noch nicht. Bitte in der Taskleiste nachsehen.");
         }
+        return await WaitForDiscoveryAsync(restartedAt, ct);
+    }
+
+    private static async Task<OllamaDiscovery?> WaitForDiscoveryAsync(DateTimeOffset since, CancellationToken ct)
+    {
+        var waited = Stopwatch.StartNew();
+        while (waited.Elapsed < DiscoveryTimeout)
+        {
+            try
+            {
+                // Der Zeitvergleich schließt das Ergebnis des vorigen Laufs aus, solange das neue Log noch nicht geschrieben ist.
+                if (OllamaLog.ReadLastDiscovery() is { IsComplete: true } found && found.StartedAt >= since) return found;
+            }
+            catch (IOException)
+            {
+                // Das Log wird beim Start umbenannt und neu angelegt; der nächste Durchlauf liest es.
+            }
+            await Task.Delay(1000, ct);
+        }
+        return null;
     }
 
     private static string? PathOf(Process[] processes)

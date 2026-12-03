@@ -113,6 +113,12 @@ public sealed record OllamaDiscovery(DateTimeOffset? StartedAt, IReadOnlyList<Di
     public bool FoundGpu => Devices.Any(d => !d.Library.Equals("cpu", StringComparison.OrdinalIgnoreCase) && !d.Integrated);
 
     public bool FoundNvidia => Devices.Any(d => d.Library.Equals("CUDA", StringComparison.OrdinalIgnoreCase));
+
+    /// <summary>
+    /// Ob die Suche abgeschlossen ist: Ollama nennt dann mindestens ein Rechengerät (und sei es nur den Prozessor). Ollama antwortet schon einige
+    /// Sekunden vorher; eine übersprungene integrierte Grafik allein ist noch kein Ergebnis.
+    /// </summary>
+    public bool IsComplete => Devices.Any(d => !d.Integrated);
 }
 
 /// <summary>Liest die GPU-Erkennung aus dem Log des Ollama-Servers.</summary>
@@ -205,7 +211,7 @@ public static class OllamaDiagnosis
     {
         var result = new List<Diagnosis>();
         var gpu = gpus.OrderByDescending(g => g.TotalMiB).FirstOrDefault();
-        var ollamaSawNoNvidia = discovery is { FoundNvidia: false };
+        var ollamaSawNoNvidia = discovery is { IsComplete: true, FoundNvidia: false };
 
         if (loaded is null)
         {
@@ -247,7 +253,7 @@ public static class OllamaDiagnosis
             else
             {
                 result.Add(new Diagnosis(DiagnosisLevel.Warning,
-                    "Das Modell läuft auf dem Prozessor, obwohl Platz auf der Grafikkarte wäre. Ollama neu starten; hilft das nicht, steht der Grund im Log von Ollama (Anzeige „Log“ unten).", CanRestart: true));
+                    "Das Modell läuft auf dem Prozessor, obwohl Platz auf der Grafikkarte wäre. Ollama neu starten; hilft das nicht, steht der Grund im Log von Ollama (Einstellungen → Übersetzung → „Modell und Grafikkarte“).", CanRestart: true));
             }
             return result;
         }

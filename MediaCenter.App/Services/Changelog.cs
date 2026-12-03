@@ -10,6 +10,11 @@ public static class Changelog
 {
     public static IReadOnlyList<ChangelogEntry> Entries { get; } = new[]
     {
+        new ChangelogEntry("0.20.4", "03.12.2026", new[]
+        {
+            "Übersetzung: Würde Ollama auf dem Prozessor statt auf der Grafikkarte rechnen (häufig nach einem Ollama-Update oder beim Autostart), fragt der Player vor dem Start nach. „Ollama neu starten“ behebt das und übersetzt danach, „Trotzdem übersetzen“ rechnet auf dem Prozessor.",
+            "Fehler behoben: Nach „Ollama neu starten“ konnte „keine Grafikkarte gefunden“ erscheinen, obwohl Ollama noch suchte.",
+        }),
         new ChangelogEntry("0.20.3", "03.12.2026", new[]
         {
             "Fehler behoben: Die App startete nach dem Update nicht („Datenbank hat Schema 26, erwartet wird 27“). Eine Bibliothek aus 0.17.5 bis 0.19.x wird jetzt wieder übernommen.",
