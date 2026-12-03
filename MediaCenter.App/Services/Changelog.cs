@@ -10,6 +10,10 @@ public static class Changelog
 {
     public static IReadOnlyList<ChangelogEntry> Entries { get; } = new[]
     {
+        new ChangelogEntry("0.20.3", "03.12.2026", new[]
+        {
+            "Fehler behoben: Die App startete nach dem Update nicht („Datenbank hat Schema 26, erwartet wird 27“). Eine Bibliothek aus 0.17.5 bis 0.19.x wird jetzt wieder übernommen.",
+        }),
         new ChangelogEntry("0.20.2", "02.12.2026", new[]
         {
             "Übersetzung: Neues Fenster „Modell und Grafikkarte“ (Einstellungen → Übersetzung → Details anzeigen). Es zeigt das Modell (Familie, Parameter, Quantisierung, Größe, trainierter Kontext, Fähigkeiten), ob es geladen ist und wie viel davon im Grafik- und im Arbeitsspeicher liegt, den Grafikspeicher der Karte (von Ollama, von anderen Programmen, frei, Auslastung, Temperatur), die Ollama-Version und was Ollama beim Start über die Grafikkarten festgestellt hat. Es aktualisiert sich alle vier Sekunden.",

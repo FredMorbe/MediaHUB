@@ -119,6 +119,26 @@ public sealed class VideoVersionDbTests : IDisposable
     }
 
     [Fact]
+    public void A_database_of_the_previous_schema_is_migrated()
+    {
+        var path = Path.Combine(_base, "old26.db");
+        using (new LibraryDb(path)) { }
+        SqliteConnection.ClearAllPools();
+        using (var connection = new SqliteConnection($"Data Source={path}"))
+        {
+            connection.Open();
+            using var cmd = connection.CreateCommand();
+            cmd.CommandText = "DROP TABLE preferred_versions; PRAGMA user_version = 26;";
+            cmd.ExecuteNonQuery();
+        }
+        SqliteConnection.ClearAllPools();
+
+        using var migrated = new LibraryDb(path);
+
+        Assert.Empty(migrated.GetPreferredVideoIds());
+    }
+
+    [Fact]
     public async Task One_preferred_version_per_movie_and_a_new_choice_replaces_the_old()
     {
         Movie(_driveA, @"Filme\Heat (1995) 1080p.mkv");
