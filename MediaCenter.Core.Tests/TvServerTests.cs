@@ -134,11 +134,12 @@ public class TvStreamingTests
     }
 
     [Fact]
-    public void Remux_takes_the_wanted_track_and_start_and_limits_channels()
+    public void Remux_takes_the_wanted_track_and_start_and_forces_standard_51_layout()
     {
         Assert.Contains("-map 0:2 -c:v copy -c:a aac -b:a 192k", Joined(TvRemux.FfmpegArguments(Probe(), "film.mkv", 2, 0)));
         Assert.Contains("-ss 90.500 -i film.mkv", Joined(TvRemux.FfmpegArguments(Probe(), "film.mkv", null, 90.5)));
-        Assert.Contains("-ac 6", Joined(TvRemux.FfmpegArguments(Probe(channels: 8), "film.mkv", null, 0)));
+        Assert.Contains("-af aformat=channel_layouts=5.1", Joined(TvRemux.FfmpegArguments(Probe(channels: 8), "film.mkv", null, 0)));
+        Assert.DoesNotContain("-af", Joined(TvRemux.FfmpegArguments(Probe(channels: 2), "film.mkv", null, 0)));
     }
 
     [Fact]

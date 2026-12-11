@@ -13,6 +13,14 @@ public sealed record ScanResult(
 
 public sealed record UnresolvedVolume(VolumeInfo Volume, VolumeMatch Match);
 
+/// <summary>
+/// Eine geprüfte Datei als neuer Ort eines Videos. <see cref="SameContent"/>: true = Fingerabdruck und Größe stimmen mit der alten Datei überein,
+/// false = sie unterscheiden sich (andere Fassung oder neu kodiert), null = die alte Datei hat keinen Fingerabdruck (nicht vergleichbar).
+/// </summary>
+public sealed record RelinkPlan(
+    long VideoId, long FileId, VolumeInfo Volume, long? VolumeId, string RelPath, string FullPath, long Size, DateTime WrittenUtc,
+    ProbeResult Probe, string Fingerprint, bool? SameContent, long? ExistingVideoId, string OldRelPath);
+
 /// <summary>Welche bekannten Laufwerke gerade angeschlossen sind und wo.</summary>
 public sealed record VolumeStatus(IReadOnlyDictionary<long, VolumeInfo> Connected, IReadOnlyList<UnresolvedVolume> Unresolved)
 {
@@ -97,6 +105,59 @@ public sealed class LibraryService(LibraryDb db, IVolumeProvider volumes, IMedia
         var status = RefreshVolumes();
         var source = db.GetSources().Single(s => s.Id == sourceId);
         return (sourceId, await ScanAsync(source, status, ct));
+    }
+
+    /// <summary>
+    /// Prüft eine vom Nutzer gewählte Datei als neuen Ort eines Videos, ohne die Bibliothek zu ändern: Laufwerk, Pfad, Videostream, Fingerabdruck.
+    /// Gehört der Ort schon einem anderen Video der Bibliothek, steht es in <see cref="RelinkPlan.ExistingVideoId"/>; dann gibt es nichts zu verknüpfen,
+    /// sondern beide Einträge ließen sich zusammenlegen (<see cref="LibraryDb.RelinkVideo"/>).
+    /// </summary>
+    /// <exception cref="FileNotFoundException">Die Datei gibt es nicht.</exception>
+    /// <exception cref="NotSupportedException">Kein lokales Laufwerk, oder das Video ist eine Disc.</exception>
+    /// <exception cref="VolumeConfirmationRequiredException">Das Laufwerk gleicht einem bekannten, ist aber nicht sicher dasselbe.</exception>
+    /// <exception cref="InvalidDataException">Die Datei enthält kein Bild.</exception>
+    /// <exception cref="ArgumentException">Das Video gibt es nicht.</exception>
+    public async Task<RelinkPlan> PlanRelinkAsync(long videoId, string newPath, CancellationToken ct = default)
+    {
+        var old = db.GetVideoFile(videoId) ?? throw new ArgumentException($"Video {videoId} ist nicht in der Bibliothek.", nameof(videoId));
+        if (DiscDetector.FromContainer(old.Container) != DiscKind.None)
+            throw new NotSupportedException("Eine DVD oder Blu-ray lässt sich nicht von Hand neu verknüpfen; Ordner oder Abbild neu hinzufügen.");
+
+        var full = Path.GetFullPath(newPath);
+        if (!File.Exists(full)) throw new FileNotFoundException($"Datei existiert nicht: {full}", full);
+        if (DiscDetector.IsImage(full)) throw new NotSupportedException("Ein Disc-Abbild lässt sich nicht von Hand neu verknüpfen; als Datei hinzufügen.");
+
+        var mounted = volumes.GetMountedVolumes();
+        var volume = FindVolume(full, mounted)
+            ?? throw new NotSupportedException($"'{full}' liegt auf keinem unterstützten lokalen Laufwerk (Netzlaufwerke werden noch nicht unterstützt).");
+        var match = VolumeMatcher.Match(volume, db.GetVolumes(), mounted);
+        long? volumeId = match.Kind switch
+        {
+            VolumeMatchKind.Matched => match.VolumeId!.Value,
+            VolumeMatchKind.New => null, // wird erst beim Übernehmen angelegt
+            _ => throw new VolumeConfirmationRequiredException(volume, match),
+        };
+        var rel = Path.GetRelativePath(volume.RootPath, full);
+
+        long? existing = volumeId is { } vol ? db.FindVideoAt(vol, rel) : null;
+        if (existing == videoId) existing = null; // dieselbe Datei an derselben Stelle: ein erneutes Prüfen am alten Ort
+
+        var result = await probe.ProbeAsync(full, ct);
+        if (result.Video is null) throw new InvalidDataException("Datei enthält keinen Videostream.");
+
+        var info = new FileInfo(full);
+        var fingerprint = FileFingerprint.Compute(full);
+        bool? same = old.Fingerprint is { } known ? known == fingerprint && old.Size == info.Length : null;
+        return new RelinkPlan(videoId, old.FileId, volume, volumeId, rel, full, info.Length, info.LastWriteTimeUtc, result, fingerprint, same, existing, old.RelPath);
+    }
+
+    /// <summary>Übernimmt eine geprüfte Datei als neuen Ort des Videos; Fortschritt und Einstellungen bleiben.</summary>
+    /// <exception cref="InvalidOperationException">Der Plan ist veraltet (der Ort gehört inzwischen einer anderen Datei).</exception>
+    public void ApplyRelink(RelinkPlan plan)
+    {
+        if (plan.ExistingVideoId is not null) throw new InvalidOperationException("Dieser Ort gehört schon einem anderen Eintrag; die beiden lassen sich nur zusammenlegen.");
+        var volumeId = plan.VolumeId ?? db.AddVolume(plan.Volume);
+        db.RelinkFileTo(plan.FileId, volumeId, plan.RelPath, plan.Size, plan.WrittenUtc, plan.Probe, plan.Fingerprint);
     }
 
     /// <summary>Scannt alle Quellen; Quellen auf abgesteckten Laufwerken werden übersprungen.</summary>

@@ -390,6 +390,15 @@ public partial class DetailPage : UserControl
             AutomationProperties.SetName(edit, "MKV bearbeiten");
             manage.Children.Add(edit);
         }
+        if (_title.Kind == TitleKind.Movie && !_model.IsOnline(_title.Id) && _model.VideosOf(_title.Id) is { Count: > 0 } files)
+        {
+            var relink = EditAction("Datei neu verknüpfen …", async () =>
+            {
+                if (await LibraryActions.RelinkFileAsync(_shell, _model.BestVersion(files))) _shell.ReloadView();
+            });
+            AutomationProperties.SetName(relink, "Datei neu verknüpfen");
+            manage.Children.Add(relink);
+        }
         manage.Children.Add(EditAction("Aus Yunamii Cinema entfernen …", () =>
         {
             if (LibraryActions.RemoveTitle(_shell, _title.Id)) _shell.Back(); // den Titel gibt es nicht mehr: zurück zur Liste
@@ -647,6 +656,10 @@ public partial class DetailPage : UserControl
         row.MouseLeftButtonUp += async (_, _) => await _shell.PlayAsync(video, resume: true);
         var menu = new List<(string, Action)>();
         if (canManage && MkvEditor.CanEdit(video.RelPath)) menu.Add(("Bearbeiten …", () => LibraryActions.EditVideo(_shell, video)));
+        if (canManage && _model.PathOf(video) is null) menu.Add(("Datei neu verknüpfen …", async () =>
+        {
+            if (await LibraryActions.RelinkFileAsync(_shell, video)) _shell.ReloadView();
+        }));
         if (canManage) menu.Add(("Aus Yunamii Cinema entfernen …", () => RemoveEpisode(video)));
         row.MouseRightButtonUp += (_, e) =>
         {

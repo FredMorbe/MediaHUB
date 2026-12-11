@@ -83,6 +83,15 @@ public static class VersionList
                     buttons.Children.Add(Named(relink, $"Auf erreichbare Datei umstellen: {file}"));
                 }
             }
+            if (!kids && path is null)
+            {
+                var find = PageParts.Compact(PageParts.Button("Datei neu verknüpfen …", "GhostButton", async (_, _) =>
+                {
+                    if (await LibraryActions.RelinkFileAsync(shell, video)) refresh();
+                }, new Thickness(0, 0, 8, 6)));
+                find.ToolTip = "Du wählst, wo die Datei jetzt liegt; der Eintrag behält Fortschritt und Einstellungen";
+                buttons.Children.Add(Named(find, $"Datei neu verknüpfen: {file}"));
+            }
             if (withCleanup && !kids)
             {
                 var remove = PageParts.Compact(PageParts.Button("Aus Yunamii Cinema", "GhostButton", (_, _) =>

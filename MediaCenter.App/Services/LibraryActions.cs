@@ -181,6 +181,65 @@ public static class LibraryActions
     }
 
     /// <summary>
+    /// Der Nutzer wählt die neue Datei eines Videos (verschoben, umbenannt, auf ein anderes Laufwerk gezogen); der Eintrag behält Titel, Fortschritt
+    /// und Einstellungen und zeigt danach dorthin. Liegt dort schon ein anderer Eintrag, wird stattdessen wie bei „Auf erreichbare Datei umstellen“ zusammengelegt.
+    /// Die Dateien auf der Festplatte bleiben unberührt.
+    /// </summary>
+    /// <returns>true, wenn der Eintrag jetzt auf eine andere Datei zeigt: die Seite muss neu aufgebaut werden.</returns>
+    public static async Task<bool> RelinkFileAsync(IShell shell, VideoRow video)
+    {
+        var model = shell.Services.Model;
+        var name = Path.GetFileName(video.RelPath);
+        var extensions = string.Join(";", MediaExtensions.Video.Select(e => "*" + e));
+        var dialog = new OpenFileDialog { Title = $"Neue Datei für „{name}“ wählen", Filter = $"Videos|{extensions}|Alle Dateien|*.*" };
+        // Dort beginnen, wo die Datei einmal lag (oder im nächsten Ordner darüber, den es noch gibt).
+        if (model.Volumes.ResolvePath(video.VolumeId, video.RelPath) is { } oldPath)
+        {
+            var dir = Path.GetDirectoryName(oldPath);
+            while (dir is not null && !Directory.Exists(dir)) dir = Path.GetDirectoryName(dir);
+            if (dir is not null) dialog.InitialDirectory = dir;
+        }
+        if (dialog.ShowDialog() != true) return false;
+
+        RelinkPlan? plan = null;
+        await shell.RunBusyAsync("Datei wird geprüft …", async () => plan = await model.Library.PlanRelinkAsync(video.VideoId, dialog.FileName));
+        if (plan is null) return false; // der Grund wurde angezeigt
+
+        if (plan.ExistingVideoId is { } otherId)
+        {
+            if (model.Db.ListVideos().FirstOrDefault(v => v.VideoId == otherId) is { } other) return RelinkVersion(shell, video, other);
+            shell.ShowMessage("Dort liegt schon ein anderer Eintrag, der sich aber nicht mehr finden lässt. Bitte neu scannen und noch einmal versuchen.", isError: true);
+            return false;
+        }
+
+        var content = plan.SameContent switch
+        {
+            true => "• Die Datei hat denselben Inhalt wie die bisherige.",
+            false => "• Achtung: Der Inhalt unterscheidet sich von der bisherigen Datei (andere Fassung oder neu kodiert). Fortschritt und Untertitel-Zeitversatz passen womöglich nicht.",
+            null => "• Die bisherige Datei wurde nie geprüft; ob es dieselbe ist, lässt sich nicht feststellen.",
+        };
+        var question = $"„{name}“ auf diese Datei verknüpfen?\n\n{plan.FullPath}\n\n" +
+                       "• Der Eintrag behält Titel, Fortschritt, Untertitel- und Bildeinstellungen.\n" +
+                       "• Liegt die Datei in keinem Quellordner, wird sie zu den Quellen hinzugefügt, damit „Neu scannen“ sie nicht als fehlend meldet.\n" +
+                       "• Dateien auf der Festplatte bleiben unberührt.\n" + content;
+        if (!shell.Confirm("Datei neu verknüpfen?", question, "Neu verknüpfen", danger: plan.SameContent == false)) return false;
+
+        try
+        {
+            model.Library.ApplyRelink(plan);
+        }
+        catch (InvalidOperationException ex)
+        {
+            shell.ShowMessage(ex.Message, isError: true);
+            model.Reload();
+            return false;
+        }
+        model.Reload();
+        shell.ShowMessage($"„{name}“ zeigt jetzt auf {Path.GetFileName(plan.FullPath)}.");
+        return true;
+    }
+
+    /// <summary>
     /// Nimmt Musiktitel (einen Titel oder ein ganzes Album) nach Rückfrage aus der Bibliothek; die Dateien auf der Festplatte bleiben unberührt.
     /// Läuft einer der Titel gerade, spielt er weiter. Die Musik wird neu gelesen und die offene Musik-Seite baut sich selbst neu auf.
     /// </summary>
@@ -310,6 +369,14 @@ public static class LibraryActions
         {
             menu.Insert(1, ("Zu Sammlung hinzufügen …", () => Pages.CollectionPickerPage.Show(shell, item.TitleId)));
             menu.Add(("Bearbeiten …", () => EditMovie(shell, item.TitleId)));
+            // Ist die Datei nicht erreichbar (verschoben, umbenannt, andere Platte), lässt sich der Eintrag von Hand auf ihren neuen Ort verknüpfen.
+            if (!shell.Services.Model.IsOnline(item.TitleId) && shell.Services.Model.VideosOf(item.TitleId) is { Count: > 0 } files)
+            {
+                menu.Add(("Datei neu verknüpfen …", async () =>
+                {
+                    if (await RelinkFileAsync(shell, shell.Services.Model.BestVersion(files))) shell.ReloadView();
+                }));
+            }
         }
         menu.Add(("Aus Yunamii Cinema entfernen …", () =>
         {

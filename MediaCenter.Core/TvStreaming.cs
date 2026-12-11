@@ -46,9 +46,11 @@ public static class TvRemux
         if (audio is not null)
         {
             args.AddRange(new[] { "-c:a", "aac" });
-            // AAC mit mehr als 5.1 Kanälen spielen viele Geräte nicht.
-            if (audio.Channels > 6) args.AddRange(new[] { "-ac", "6" });
+            // AAC mit mehr als 5.1 Kanälen spielen viele Geräte nicht. Und 5.1(side) (so liegt DTS meist vor) schreibt ffmpegs AAC-Encoder
+            // nur über ein PCE-Element (channel_config 0); der AAC-Decoder der Fernseher scheitert daran („Decoder failed: c2.android.aac.decoder“).
+            // Mit dem Standardlayout 5.1 steht die Kanalzahl im Standardwert 6.
             args.AddRange(new[] { "-b:a", audio.Channels > 2 ? "448k" : "192k" });
+            if (audio.Channels >= 6) args.AddRange(new[] { "-af", "aformat=channel_layouts=5.1" });
         }
         args.AddRange(new[] { "-sn", "-dn", "-f", "matroska", "pipe:1" });
         return args;

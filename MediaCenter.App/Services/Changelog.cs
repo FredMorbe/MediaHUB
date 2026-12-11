@@ -10,6 +10,14 @@ public static class Changelog
 {
     public static IReadOnlyList<ChangelogEntry> Entries { get; } = new[]
     {
+        new ChangelogEntry("0.21.0", "12.12.2026", new[]
+        {
+            "Datei neu verknüpfen: Wurde ein Video verschoben, umbenannt oder auf eine andere Platte gezogen und der Scan hat es nicht selbst wiedergefunden (der neue Ordner ist keine Quelle, die alte Platte ist abgesteckt, die Datei wurde verändert), wählst du den neuen Ort von Hand: Rechtsklick auf die Filmkarte → „Datei neu verknüpfen …“, im Fenster „Bearbeiten“ eines Films, im Rechtsklickmenü einer Folge und in der Versionenliste. Der Eintrag behält Titel, Fortschritt, Untertitel- und Bildeinstellungen. Die App vergleicht die gewählte Datei mit der bisherigen und warnt, wenn der Inhalt abweicht. Liegt die Datei in keinem Quellordner, wird sie zu den Quellen hinzugefügt, damit „Neu scannen“ sie nicht wieder als fehlend meldet. Liegt dort schon ein anderer Eintrag, wird wie bei „Auf erreichbare Datei umstellen“ zusammengelegt. Der Menüpunkt erscheint nur bei nicht erreichbaren Dateien. DVD/Blu-ray und Musik sind nicht dabei.",
+        }),
+        new ChangelogEntry("0.20.5", "11.12.2026", new[]
+        {
+            "Fernseher: Videos mit DTS-Ton (5.1) ließen sich am Fernseher nicht abspielen („Decoder failed: c2.android.aac.decoder“). Der PC wandelt den Ton für den Fernseher zu AAC um; bei 5.1(side) schrieb ffmpeg die Kanalbelegung nur über ein Zusatzelement, das der AAC-Decoder des Fernsehers ablehnt. Jetzt geht der Ton ab 6 Kanälen im Standardlayout 5.1 hinaus.",
+        }),
         new ChangelogEntry("0.20.4", "03.12.2026", new[]
         {
             "Übersetzung: Würde Ollama auf dem Prozessor statt auf der Grafikkarte rechnen (häufig nach einem Ollama-Update oder beim Autostart), fragt der Player vor dem Start nach. „Ollama neu starten“ behebt das und übersetzt danach, „Trotzdem übersetzen“ rechnet auf dem Prozessor.",
