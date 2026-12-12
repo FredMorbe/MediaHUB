@@ -14,6 +14,10 @@ public static class Changelog
         {
             "Videos, Disc-Abbilder (ISO) und ganze Ordner lassen sich aus dem Explorer auf das Fenster ziehen, um sie hinzuzufügen. Während ein Video läuft, ein Fenster offen ist oder im Kinderprofil geht das nicht.",
         }),
+        new ChangelogEntry("0.23.0", "12.12.2026", new[]
+        {
+            "Fernbedienung vom Handy für den Fernseher: Solange Yunamii Cinema am Fernseher offen ist, lässt sich dort vom Handy ein Titel starten, anhalten, spulen, zur nächsten Folge wechseln, Ton und Untertitel wählen und die Oberfläche mit Steuerkreuz, OK und Zurück bedienen. Der PC vermittelt; dafür braucht es die TV-App 0.9.0 und die Handy-App 0.3.0.",
+        }),
         new ChangelogEntry("0.22.3", "12.12.2026", new[]
         {
             "Fernseher und Handy: Wurde nur der Ton für das Gerät umgewandelt (DTS, TrueHD), lagen angezeigte Stelle, gemerkter Fortschritt und Untertitel um einige Sekunden daneben, weil der Strom beim Bild schon am Keyframe vor der Startstelle begann. Jetzt beginnt er genau an der Startstelle. Liegt der Keyframe mehr als 30 Sekunden davor (sehr selten), bleibt es beim alten Verhalten.",

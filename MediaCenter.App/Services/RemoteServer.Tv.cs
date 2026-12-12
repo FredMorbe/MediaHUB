@@ -136,6 +136,8 @@ public sealed partial class RemoteServer
             });
             return done ? Results.Json(new { ok = true }) : Results.NotFound(new { error = "Titel nicht gefunden." });
         });
+
+        MapTvRemoteRoutes(app);
     }
 
     // --- Bibliothek (Oberflächen-Thread) -------------------------------------------------------------------
