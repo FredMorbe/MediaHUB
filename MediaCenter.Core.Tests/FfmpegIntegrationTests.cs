@@ -32,6 +32,45 @@ public sealed class FfmpegIntegrationTests : IDisposable
         Assert.True(p.ExitCode == 0, $"ffmpeg-Testmedien konnten nicht erzeugt werden: {stderr}");
     }
 
+    /// <summary>Zeitstempel der Pakete einer Spur; Pakete mit negativer Zeit gibt ffprobe bei Matroska ohne Zeit an.</summary>
+    private static async Task<List<double>> PacketTimes(string file, string stream)
+    {
+        var psi = new ProcessStartInfo(Environment.GetEnvironmentVariable("MEDIACENTER_FFPROBE") ?? "ffprobe")
+        {
+            UseShellExecute = false, RedirectStandardOutput = true, CreateNoWindow = true,
+        };
+        foreach (var a in new[] { "-v", "error", "-select_streams", stream, "-show_entries", "packet=pts_time", "-of", "default=nw=1:nk=1", file }) psi.ArgumentList.Add(a);
+        using var p = Process.Start(psi)!;
+        var output = await p.StandardOutput.ReadToEndAsync();
+        await p.WaitForExitAsync();
+        return output.Split('\n', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Where(line => line != "N/A").Select(line => double.Parse(line, System.Globalization.CultureInfo.InvariantCulture)).ToList();
+    }
+
+    [Theory]
+    [InlineData("film.mkv", 7.0)]
+    [InlineData("film.mp4", 7.0)]
+    [InlineData("aufnahme.ts", 0.0)] // TS beginnt nicht bei Zeit null, und ffmpeg geht dort nicht zum Keyframe davor zurück.
+    public async Task A_converted_stream_begins_at_the_wanted_place_not_at_the_keyframe_before(string name, double expectedLead)
+    {
+        var film = Path.Combine(_dir, name);
+        await RunFfmpeg("-f", "lavfi", "-i", "testsrc=d=30:s=320x180:r=25", "-f", "lavfi", "-i", "sine=d=30",
+            "-pix_fmt", "yuv420p", "-c:v", "libx264", "-g", "250", "-keyint_min", "250", "-sc_threshold", "0", "-c:a", "ac3", film);
+        var probe = await _ffprobe.ProbeAsync(film);
+
+        var lead = await _ffprobe.KeyframeLeadAsync(film, probe.Video!.Index, 17, probe.StartSeconds ?? 0);
+        var stream = Path.Combine(_dir, "strom.mkv");
+        var args = TvRemux.FfmpegArguments(probe, film, null, 17, lead).ToList();
+        args[^1] = stream; // statt auf die Standardausgabe in eine Datei
+        await RunFfmpeg(args.ToArray());
+
+        Assert.Equal(expectedLead, lead!.Value, 0.2); // Keyframes bei 0, 10 und 20 s
+        var sound = await PacketTimes(stream, "a:0");
+        var picture = await PacketTimes(stream, "v:0");
+        Assert.InRange(sound.Min(), -0.1, 0.1);
+        Assert.InRange(picture.Max(), 12.8, 13.1); // 30 s Film ab Sekunde 17
+    }
+
     /// <summary>Erzeugt ein Hochformat-Bild und eine kurze MKV, die dieses Bild als Anhang trägt.</summary>
     private async Task<(string Image, string Video)> MakeMedia(string videoName = "sample.mkv")
     {

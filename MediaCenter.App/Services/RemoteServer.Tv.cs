@@ -347,10 +347,24 @@ public sealed partial class RemoteServer
         var (probe, error) = await ProbeForTvAsync(path!, context.RequestAborted);
         if (probe is null) return error!;
 
+        var start = StartOf(context);
+        double? lead = null;
+        if (start > 0 && probe.Video is { } picture)
+        {
+            try
+            {
+                lead = await host.Services.Probe.KeyframeLeadAsync(path!, picture.Index, start, probe.StartSeconds ?? 0, context.RequestAborted);
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or TimeoutException or FileNotFoundException)
+            {
+                return Results.Json(new { error = $"Die Datei lässt sich nicht lesen: {ex.Message}" }, statusCode: StatusCodes.Status500InternalServerError);
+            }
+        }
+
         IReadOnlyList<string> arguments;
         try
         {
-            arguments = TvRemux.FfmpegArguments(probe, path!, audio, StartOf(context));
+            arguments = TvRemux.FfmpegArguments(probe, path!, audio, start, lead);
         }
         catch (Exception ex) when (ex is ArgumentException or InvalidDataException)
         {

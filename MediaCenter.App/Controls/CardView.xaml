@@ -22,7 +22,7 @@
             </Ellipse.Fill>
         </Ellipse>
 
-        <Border x:Name="Poster" Height="300" CornerRadius="12" BorderThickness="1.5" BorderBrush="{DynamicResource GlassEdgeBrush}"
+        <Border x:Name="Poster" Height="300" CornerRadius="{DynamicResource PosterRadius}"
                 Background="{DynamicResource CardBgBrush}" SnapsToDevicePixels="True">
             <Grid x:Name="PosterContent">
                 <!-- Das Poster behält seine Breite, wenn die Karte beim Überfahren zur Seite wächst; das Video legt sich darüber -->
@@ -55,6 +55,10 @@
                 </Border>
             </Grid>
         </Border>
+
+        <!-- Ring nur bei Bedienung mit Tastatur oder Controller; sonst haben Poster keine Umrandung -->
+        <Border x:Name="FocusRing" Margin="-3" BorderThickness="2" BorderBrush="{DynamicResource InkBrush}" IsHitTestVisible="False" Visibility="Collapsed"
+                CornerRadius="{Binding CornerRadius, ElementName=Poster}"/>
 
         <!-- Nur für quadratische Cover (Alben, Podcasts): dort steht der Titel unter dem Bild -->
         <TextBlock x:Name="TitleText" Grid.Row="1" Margin="2,10,2,0" FontFamily="{StaticResource BodySemiFont}" FontSize="14"

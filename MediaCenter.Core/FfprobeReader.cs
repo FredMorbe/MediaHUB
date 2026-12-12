@@ -10,8 +10,10 @@ public sealed record StreamInfo(
     string? Language, string? Title, bool IsDefault, bool IsForced, string? ColorTransfer, IReadOnlyList<string>? SideData = null);
 
 /// <param name="Tags">Container-Tags (Titel, Künstler …), Schlüssel ohne Beachtung der Groß-/Kleinschreibung; null, wenn nicht gelesen.</param>
+/// <param name="StartSeconds">Zeitstempel, mit dem die Datei beginnt (bei TS-Dateien nicht null); null, wenn unbekannt.</param>
 public sealed record ProbeResult(
-    double? DurationSeconds, string? Container, IReadOnlyList<StreamInfo> Streams, IReadOnlyDictionary<string, string>? Tags = null)
+    double? DurationSeconds, string? Container, IReadOnlyList<StreamInfo> Streams, IReadOnlyDictionary<string, string>? Tags = null,
+    double? StartSeconds = null)
 {
     public bool HasAudio => Streams.Any(s => s.Type == "audio");
 
@@ -77,7 +79,34 @@ public sealed class FfprobeReader(string ffprobePath) : IMediaProbe, IDiscProbe
         return cut >= 0 ? line[(cut + 3)..] : line;
     }
 
-    private async Task<ProbeResult> RunAsync(IEnumerable<string> arguments, string file, CancellationToken ct)
+    /// <summary>
+    /// Wie viele Sekunden vor <paramref name="seconds"/> (ab Dateianfang) der Keyframe liegt, an dem ffmpeg beim Kopieren des Bildes beginnt;
+    /// null, wenn dort kein Paket mit Zeitstempel zu finden ist. Bei TS geht ffmpeg nicht zurück (das Bild beginnt erst am nächsten Keyframe,
+    /// die Zeiten stimmen trotzdem); hier kommt dann etwa 0 heraus.
+    /// </summary>
+    public async Task<double?> KeyframeLeadAsync(string file, int videoStreamIndex, double seconds, double fileStartSeconds, CancellationToken ct = default)
+    {
+        // ffprobe springt wie ffmpeg zum Keyframe davor, rechnet aber in den Zeitstempeln der Datei.
+        var target = seconds + fileStartSeconds;
+        var json = await RunTextAsync(new[]
+        {
+            "-v", "error", "-select_streams", videoStreamIndex.ToString(CultureInfo.InvariantCulture),
+            "-read_intervals", target.ToString("F3", CultureInfo.InvariantCulture) + "%+#1",
+            "-show_entries", "packet=pts_time", "-print_format", "json", file,
+        }, file, ct);
+        using var doc = JsonDocument.Parse(json);
+        if (!doc.RootElement.TryGetProperty("packets", out var packets)) return null;
+        foreach (var packet in packets.EnumerateArray())
+        {
+            if (double.TryParse(Str(packet, "pts_time"), NumberStyles.Float, CultureInfo.InvariantCulture, out var time)) return target - time;
+        }
+        return null;
+    }
+
+    private async Task<ProbeResult> RunAsync(IEnumerable<string> arguments, string file, CancellationToken ct) =>
+        Parse(await RunTextAsync(arguments, file, ct));
+
+    private async Task<string> RunTextAsync(IEnumerable<string> arguments, string file, CancellationToken ct)
     {
         var psi = new ProcessStartInfo(ffprobePath)
         {
@@ -120,7 +149,7 @@ public sealed class FfprobeReader(string ffprobePath) : IMediaProbe, IDiscProbe
                 {
                     throw new InvalidOperationException($"ffprobe Exit-Code {process.ExitCode} für '{file}': {error.Trim()}");
                 }
-                return Parse(json);
+                return json;
             }
             catch (OperationCanceledException)
             {
@@ -137,6 +166,7 @@ public sealed class FfprobeReader(string ffprobePath) : IMediaProbe, IDiscProbe
         var root = doc.RootElement;
 
         double? duration = null;
+        double? start = null;
         string? container = null;
         var tagMap = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
         if (root.TryGetProperty("format", out var format))
@@ -145,6 +175,10 @@ public sealed class FfprobeReader(string ffprobePath) : IMediaProbe, IDiscProbe
                 double.TryParse(d.GetString(), NumberStyles.Float, CultureInfo.InvariantCulture, out var seconds))
             {
                 duration = seconds;
+            }
+            if (double.TryParse(Str(format, "start_time"), NumberStyles.Float, CultureInfo.InvariantCulture, out var first))
+            {
+                start = first;
             }
             container = Str(format, "format_name");
             ReadTags(format, tagMap);
@@ -195,7 +229,7 @@ public sealed class FfprobeReader(string ffprobePath) : IMediaProbe, IDiscProbe
             }
         }
 
-        return new ProbeResult(duration, container, streams, tagMap);
+        return new ProbeResult(duration, container, streams, tagMap, start);
     }
 
     /// <summary>Die Arten der Zusatzdaten eines Streams („DOVI configuration record“, „HDR Dynamic Metadata SMPTE2094-40 (HDR10+)“ …); null, wenn es keine gibt.</summary>

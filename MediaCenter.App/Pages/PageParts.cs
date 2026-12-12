@@ -125,10 +125,11 @@ internal static class PageParts
             segment.Checked += (_, _) => apply();
             row.Children.Add(segment);
         }
-        var frame = new Border { BorderThickness = new Thickness(1), Padding = new Thickness(3), HorizontalAlignment = HorizontalAlignment.Left, Child = row };
+        var frame = new Controls.PuffBorder { BorderThickness = new Thickness(1), Padding = new Thickness(3), HorizontalAlignment = HorizontalAlignment.Left, Child = row };
         Pill(frame);
-        frame.SetResourceReference(Border.BackgroundProperty, "LineBrush");
-        frame.SetResourceReference(Border.BorderBrushProperty, "GlassEdgeBrush");
+        frame.SetResourceReference(Border.BackgroundProperty, "InputFillBrush");
+        frame.SetResourceReference(Border.BorderBrushProperty, "FrameEdgeBrush");
+        frame.SetResourceReference(Controls.PuffBorder.RimProperty, "InsetRimBrush");
         return frame;
     }
 
@@ -221,16 +222,19 @@ internal static class PageParts
     /// <summary>Abgesetzte Fläche für eine Gruppe von Inhalten.</summary>
     public static Border Card(UIElement child, Thickness? margin = null)
     {
-        var card = new Border
+        var card = new Controls.PuffBorder
         {
-            CornerRadius = new CornerRadius(16),
             BorderThickness = new Thickness(1),
             Padding = new Thickness(22, 18, 22, 18),
             Margin = margin ?? new Thickness(0, 0, 0, 14),
             Child = child,
         };
+        card.SetResourceReference(Border.CornerRadiusProperty, "SurfaceRadius");
         card.SetResourceReference(Border.BackgroundProperty, "GlassFillBrush");
         card.SetResourceReference(Border.BorderBrushProperty, "GlassRimBrush");
+        card.SetResourceReference(Controls.PuffBorder.SheenProperty, "SurfaceSheenBrush");
+        card.SetResourceReference(Controls.PuffBorder.RimProperty, "SurfaceRimBrush");
+        card.SetResourceReference(Controls.PuffBorder.ShadowProperty, "SurfaceShadowColor");
         return card;
     }
 
@@ -435,8 +439,8 @@ internal static class PageParts
         return span.TotalHours >= 1 ? span.ToString(@"h\:mm\:ss") : span.ToString(@"m\:ss");
     }
 
-    /// <summary>Höhe des Navigationsstreifens oben; Seiten lassen darunter Platz.</summary>
-    public const double NavInset = 60;
+    /// <summary>Höhe der schwebenden Navigation samt Abstand zum oberen Rand; Seiten lassen darunter Platz.</summary>
+    public const double NavInset = 70;
 
     /// <summary>Seitenrahmen unterhalb der Navigation: Inhalt scrollt senkrecht.</summary>
     public static ScrollViewer Scrolling(Panel content)

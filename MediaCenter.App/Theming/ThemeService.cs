@@ -45,6 +45,13 @@ public sealed class ThemeService
 
     public AccentPalette Palette => Palettes.Get(_settings.Palette);
 
+    public DesignStyle Design => _settings.Design switch
+    {
+        AppSettings.DesignGlas => DesignStyle.Glas,
+        AppSettings.DesignClay => DesignStyle.Clay,
+        var other => throw new InvalidDataException($"Unbekanntes Design '{other}' in den Einstellungen (glas, clay)."),
+    };
+
     public bool IsDark { get; private set; }
 
     /// <summary>Wird nach jedem Anwenden ausgelöst (z. B. für die Titelleiste).</summary>
@@ -60,6 +67,13 @@ public sealed class ThemeService
     public void SetPalette(string id)
     {
         _settings.Palette = Palettes.Get(id).Id;
+        _settings.Save();
+        Apply();
+    }
+
+    public void SetDesign(DesignStyle design)
+    {
+        _settings.Design = design == DesignStyle.Clay ? AppSettings.DesignClay : AppSettings.DesignGlas;
         _settings.Save();
         Apply();
     }
@@ -94,8 +108,6 @@ public sealed class ThemeService
             Set("Muted", Hex("#94a3b8"));
             Set("Faint", Hex("#64748b"));
             Set("Line", Hex("#14e2e8f0"));
-            Set("GlassTint", Hex("#701e293b"));
-            Set("GlassEdge", Hex("#26e2e8f0"));
             Set("Scrim", Hex("#e6070d16"));
             Set("Track", Hex("#33e2e8f0"));
             Set("Surface", Hex("#0b1423"));
@@ -110,39 +122,14 @@ public sealed class ThemeService
             Set("Muted", Hex("#475569"));
             Set("Faint", Hex("#64748b"));
             Set("Line", Hex("#1a0f172a"));
-            Set("GlassTint", Hex("#b8ffffff"));
-            Set("GlassEdge", Hex("#2a0f172a"));
             Set("Scrim", Hex("#e6f8fafc"));
             Set("Track", Hex("#330f172a"));
             Set("Surface", Hex("#f5f7fa"));
             Set("ModalScrim", Hex("#8c0f172a"));
         }
-        // Navigationsleiste: dunkler als die Seite, so durchlässig, dass der weichgezeichnete Inhalt darunter durchscheint
-        if (IsDark) Set("BarTint", Hex("#A8040810"));
-        else Set("BarTint", Hex("#B8D3DAE6"));
-        // Menüs, Modale, Meldungen: Milchglas mit genug Deckkraft für Text
-        if (IsDark) Set("SheetTint", Hex("#B40b1423"));
-        else Set("SheetTint", Hex("#CCf5f7fa"));
-        // Lichtrand, Glanz und Karten-Füllung als Verläufe: die Kante fängt Licht oben links
-        void SetGradient(string name, Point start, Point end, params (string Color, double Offset)[] stops)
-        {
-            var brush = new LinearGradientBrush { StartPoint = start, EndPoint = end };
-            foreach (var (color, offset) in stops) brush.GradientStops.Add(new GradientStop(Hex(color), offset));
-            brush.Freeze();
-            res[name + "Brush"] = brush;
-        }
-        if (IsDark)
-        {
-            SetGradient("GlassRim", new Point(0, 0), new Point(1, 1), ("#70FFFFFF", 0), ("#1CFFFFFF", 0.4), ("#12FFFFFF", 0.65), ("#3CFFFFFF", 1));
-            SetGradient("GlassSheen", new Point(0, 0), new Point(0, 1), ("#20FFFFFF", 0), ("#00FFFFFF", 0.55));
-            SetGradient("GlassFill", new Point(0, 0), new Point(0, 1), ("#22FFFFFF", 0), ("#0EFFFFFF", 1));
-        }
-        else
-        {
-            SetGradient("GlassRim", new Point(0, 0), new Point(1, 1), ("#F2FFFFFF", 0), ("#240f172a", 0.45), ("#240f172a", 0.65), ("#3C0f172a", 1));
-            SetGradient("GlassSheen", new Point(0, 0), new Point(0, 1), ("#A0FFFFFF", 0), ("#00FFFFFF", 0.55));
-            SetGradient("GlassFill", new Point(0, 0), new Point(0, 1), ("#C8FFFFFF", 0), ("#8CFFFFFF", 1));
-        }
+        var design = Design;
+        DesignResources.WriteBaseColors(res, design, IsDark);
+        DesignResources.Write(res, design, IsDark, accent);
         Set("Accent", accent);
         Set("Accent2", accent2);
         Set("AccentSoft", Color.FromArgb(IsDark ? (byte)0x22 : (byte)0x1c, accent.R, accent.G, accent.B));
@@ -174,7 +161,8 @@ public sealed class ThemeService
         ArtSet("AccentSoft", Color.FromArgb(0x30, artAccent.R, artAccent.G, artAccent.B));
         ArtSet("AccentLine", Color.FromArgb(0x66, artAccent.R, artAccent.G, artAccent.B));
         ArtSet("OnAccent", Luminance(artAccent) > 0.5 ? Hex("#07131f") : Colors.White);
-        ArtSet("GlassEdge", Hex("#26e2e8f0"));
+        // Die Formen (Knöpfe über dem Titelbild) gehören ebenfalls in der dunklen Fassung dazu.
+        DesignResources.Write(ArtTheme, design, dark: true, artAccent);
 
         Changed?.Invoke();
     }
@@ -185,7 +173,7 @@ public sealed class ThemeService
     private static Color Hex(string hex) => (Color)ColorConverter.ConvertFromString(hex);
 
     /// <summary>Relative Helligkeit nach WCAG, 0 (schwarz) bis 1 (weiß).</summary>
-    private static double Luminance(Color c)
+    internal static double Luminance(Color c)
     {
         static double Channel(byte v)
         {

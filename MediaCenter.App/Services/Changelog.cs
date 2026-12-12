@@ -10,6 +10,25 @@ public static class Changelog
 {
     public static IReadOnlyList<ChangelogEntry> Entries { get; } = new[]
     {
+        new ChangelogEntry("0.22.3", "12.12.2026", new[]
+        {
+            "Fernseher und Handy: Wurde nur der Ton für das Gerät umgewandelt (DTS, TrueHD), lagen angezeigte Stelle, gemerkter Fortschritt und Untertitel um einige Sekunden daneben, weil der Strom beim Bild schon am Keyframe vor der Startstelle begann. Jetzt beginnt er genau an der Startstelle. Liegt der Keyframe mehr als 30 Sekunden davor (sehr selten), bleibt es beim alten Verhalten.",
+        }),
+        new ChangelogEntry("0.22.2", "12.12.2026", new[]
+        {
+            "Knöpfe und Pillen sehen jetzt links und rechts gleich aus: Der Lichtrand läuft von oben nach unten statt schräg.",
+        }),
+        new ChangelogEntry("0.22.1", "12.12.2026", new[]
+        {
+            "Fehler behoben: Wurde eine Karte angeklickt, während ihre Vorschau noch lud, zeigte die App „Die Karte hängt in keinem Fenster“ und beendete sich.",
+        }),
+        new ChangelogEntry("0.22.0", "12.12.2026", new[]
+        {
+            "Designs: Unter Einstellungen → Darstellung → Design lässt sich zwischen „Glas“ (durchscheinende Flächen, feine Lichtkanten) und „Clay“ (deckende, weiche Flächen mit gepolsterten Kanten) wechseln. Der Wechsel gilt sofort; Farbstil (Akzentfarbe) und Hell/Dunkel gelten in beiden.",
+            "Navigation und Mini-Player schweben jetzt als Pillen über der Seite; das Cover im Mini-Player ist rund.",
+            "Poster haben keine Umrandung mehr, auch nicht beim Überfahren. Ein Ring erscheint nur noch bei Bedienung mit der Tastatur.",
+            "Warnknöpfe (Entfernen u. ä.) sind gedämpft rot statt in der zweiten Akzentfarbe.",
+        }),
         new ChangelogEntry("0.21.0", "12.12.2026", new[]
         {
             "Datei neu verknüpfen: Wurde ein Video verschoben, umbenannt oder auf eine andere Platte gezogen und der Scan hat es nicht selbst wiedergefunden (der neue Ordner ist keine Quelle, die alte Platte ist abgesteckt, die Datei wurde verändert), wählst du den neuen Ort von Hand: Rechtsklick auf die Filmkarte → „Datei neu verknüpfen …“, im Fenster „Bearbeiten“ eines Films, im Rechtsklickmenü einer Folge und in der Versionenliste. Der Eintrag behält Titel, Fortschritt, Untertitel- und Bildeinstellungen. Die App vergleicht die gewählte Datei mit der bisherigen und warnt, wenn der Inhalt abweicht. Liegt die Datei in keinem Quellordner, wird sie zu den Quellen hinzugefügt, damit „Neu scannen“ sie nicht wieder als fehlend meldet. Liegt dort schon ein anderer Eintrag, wird wie bei „Auf erreichbare Datei umstellen“ zusammengelegt. Der Menüpunkt erscheint nur bei nicht erreichbaren Dateien. DVD/Blu-ray und Musik sind nicht dabei.",

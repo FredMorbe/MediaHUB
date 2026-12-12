@@ -27,10 +27,21 @@ public static class TvRemux
 {
     public const string ContentType = "video/x-matroska";
 
+    /// <summary>
+    /// So weit darf der Keyframe vor der Startstelle liegen, damit das Bild davor mit negativer Zeit mitgehen kann: Matroska schreibt die Zeit
+    /// eines Blocks in 16 Bit (Millisekunden, gut 32 s), darüber wird der Strom unbrauchbar.
+    /// </summary>
+    public const double MaxLeadSeconds = 30;
+
     /// <param name="audioStreamIndex">Gewünschte Tonspur (ffmpeg-Streamnummer); null nimmt die Standardspur der Datei.</param>
+    /// <param name="leadSeconds">
+    /// Abstand des Keyframes vor <paramref name="startSeconds"/> (<see cref="FfprobeReader.KeyframeLeadAsync"/>). Bis <see cref="MaxLeadSeconds"/>
+    /// ist Zeit 0 des Stroms genau die Startstelle: Das kopierte Bild beginnt am Keyframe mit negativer Zeit, der Player dekodiert es, ohne es zu
+    /// zeigen. Darüber (oder unbekannt) beginnt der Strom am Keyframe, und Zeit 0 liegt um den Abstand vor der Startstelle.
+    /// </param>
     /// <exception cref="InvalidDataException">Die Datei enthält kein Bild.</exception>
     /// <exception cref="ArgumentException">Die Datei hat keine Tonspur mit dieser Nummer.</exception>
-    public static IReadOnlyList<string> FfmpegArguments(ProbeResult probe, string input, int? audioStreamIndex, double startSeconds)
+    public static IReadOnlyList<string> FfmpegArguments(ProbeResult probe, string input, int? audioStreamIndex, double startSeconds, double? leadSeconds)
     {
         var video = probe.Video ?? throw new InvalidDataException("Die Datei enthält kein Bild.");
         var tracks = probe.Streams.Where(s => s.Type == "audio").ToList();
@@ -52,7 +63,9 @@ public static class TvRemux
             args.AddRange(new[] { "-b:a", audio.Channels > 2 ? "448k" : "192k" });
             if (audio.Channels >= 6) args.AddRange(new[] { "-af", "aformat=channel_layouts=5.1" });
         }
-        args.AddRange(new[] { "-sn", "-dn", "-f", "matroska", "pipe:1" });
+        args.AddRange(new[] { "-sn", "-dn" });
+        if (startSeconds > 0 && leadSeconds <= MaxLeadSeconds) args.AddRange(new[] { "-avoid_negative_ts", "disabled" });
+        args.AddRange(new[] { "-f", "matroska", "pipe:1" });
         return args;
     }
 }

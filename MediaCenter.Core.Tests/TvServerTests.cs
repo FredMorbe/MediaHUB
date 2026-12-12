@@ -125,7 +125,7 @@ public class TvStreamingTests
     [Fact]
     public void Remux_copies_the_picture_and_turns_the_default_track_into_aac()
     {
-        var args = Joined(TvRemux.FfmpegArguments(Probe(), "film.mkv", null, 0));
+        var args = Joined(TvRemux.FfmpegArguments(Probe(), "film.mkv", null, 0, null));
 
         Assert.Contains("-map 0:0 -map 0:1 -c:v copy -c:a aac -b:a 448k", args);
         Assert.DoesNotContain("-ss", args);
@@ -136,18 +136,31 @@ public class TvStreamingTests
     [Fact]
     public void Remux_takes_the_wanted_track_and_start_and_forces_standard_51_layout()
     {
-        Assert.Contains("-map 0:2 -c:v copy -c:a aac -b:a 192k", Joined(TvRemux.FfmpegArguments(Probe(), "film.mkv", 2, 0)));
-        Assert.Contains("-ss 90.500 -i film.mkv", Joined(TvRemux.FfmpegArguments(Probe(), "film.mkv", null, 90.5)));
-        Assert.Contains("-af aformat=channel_layouts=5.1", Joined(TvRemux.FfmpegArguments(Probe(channels: 8), "film.mkv", null, 0)));
-        Assert.DoesNotContain("-af", Joined(TvRemux.FfmpegArguments(Probe(channels: 2), "film.mkv", null, 0)));
+        Assert.Contains("-map 0:2 -c:v copy -c:a aac -b:a 192k", Joined(TvRemux.FfmpegArguments(Probe(), "film.mkv", 2, 0, null)));
+        Assert.Contains("-ss 90.500 -i film.mkv", Joined(TvRemux.FfmpegArguments(Probe(), "film.mkv", null, 90.5, null)));
+        Assert.Contains("-af aformat=channel_layouts=5.1", Joined(TvRemux.FfmpegArguments(Probe(channels: 8), "film.mkv", null, 0, null)));
+        Assert.DoesNotContain("-af", Joined(TvRemux.FfmpegArguments(Probe(channels: 2), "film.mkv", null, 0, null)));
     }
 
     [Fact]
     public void Remux_without_audio_works_and_an_unknown_track_or_missing_picture_is_an_error()
     {
-        Assert.DoesNotContain("-c:a", Joined(TvRemux.FfmpegArguments(Probe(audio: false), "film.mkv", null, 0)));
-        Assert.Throws<ArgumentException>(() => TvRemux.FfmpegArguments(Probe(), "film.mkv", 0, 0));
-        Assert.Throws<InvalidDataException>(() => TvRemux.FfmpegArguments(new ProbeResult(1, "mp3", Array.Empty<StreamInfo>()), "a.mp3", null, 0));
+        Assert.DoesNotContain("-c:a", Joined(TvRemux.FfmpegArguments(Probe(audio: false), "film.mkv", null, 0, null)));
+        Assert.Throws<ArgumentException>(() => TvRemux.FfmpegArguments(Probe(), "film.mkv", 0, 0, null));
+        Assert.Throws<InvalidDataException>(() => TvRemux.FfmpegArguments(new ProbeResult(1, "mp3", Array.Empty<StreamInfo>()), "a.mp3", null, 0, null));
+    }
+
+    [Theory]
+    [InlineData(36.9, 6.9, true)]
+    [InlineData(90.0, 30.0, true)]
+    [InlineData(95.0, 35.0, false)] // Weiter zurück läuft die 16-Bit-Zeit eines Matroska-Blocks über.
+    [InlineData(36.9, null, false)]
+    [InlineData(0.0, 0.0, false)]
+    public void Remux_keeps_the_picture_before_the_start_only_while_it_fits_into_a_matroska_block(double start, double? lead, bool kept)
+    {
+        var args = Joined(TvRemux.FfmpegArguments(Probe(), "film.mkv", null, start, lead));
+
+        Assert.Equal(kept, args.Contains("-avoid_negative_ts disabled -f matroska"));
     }
 
     [Theory]

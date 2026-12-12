@@ -96,11 +96,12 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Grid>
-                        <Border x:Name="Bd" CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource Self}, Converter={StaticResource PillRadius}}" Background="{TemplateBinding Background}"
-                                BorderBrush="Transparent" BorderThickness="1.5" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
+                        <c:PuffBorder x:Name="Bd" CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource Self}, Converter={StaticResource PillRadius}}" Background="{TemplateBinding Background}"
+                                BorderBrush="Transparent" BorderThickness="1.5" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True"
+                                Sheen="{DynamicResource AccentSheenBrush}" Rim="{DynamicResource AccentRimBrush}" Shadow="{DynamicResource AccentShadowColor}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
                                               TextElement.Foreground="{TemplateBinding Foreground}"/>
-                        </Border>
+                        </c:PuffBorder>
                         <Border x:Name="Shine" CornerRadius="{Binding CornerRadius, ElementName=Bd}" Background="#2EFFFFFF" Opacity="0" IsHitTestVisible="False"/>
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -119,28 +120,27 @@
         </Setter>
     </Style>
 
-    <!-- Warnknopf (Entfernen u. ä.): wie der Hauptknopf, in der Gegenakzentfarbe -->
-    <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
-        <Setter Property="Foreground" Value="{DynamicResource OnAccent2Brush}"/>
-        <Setter Property="Background" Value="{DynamicResource Accent2Brush}"/>
-    </Style>
-
-    <!-- Zweitknopf: Pille mit feinem Rahmen -->
+    <!-- Zweitknopf: Pille mit feinem Rahmen (Glas) oder gepolsterte Fläche (Clay) -->
     <Style x:Key="GhostButton" TargetType="Button" BasedOn="{StaticResource PrimaryButton}">
         <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
-        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Background" Value="{DynamicResource ControlFillBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource ControlEdgeBrush}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <Border x:Name="Bd" CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource Self}, Converter={StaticResource PillRadius}}" Background="{TemplateBinding Background}"
-                            BorderBrush="{DynamicResource GlassRimBrush}" BorderThickness="1" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
-                                          TextElement.Foreground="{TemplateBinding Foreground}"/>
-                    </Border>
+                    <Grid>
+                        <c:PuffBorder x:Name="Bd" CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource Self}, Converter={StaticResource PillRadius}}" Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True"
+                                Sheen="{DynamicResource ControlSheenBrush}" Rim="{DynamicResource ControlRimBrush}" Shadow="{DynamicResource ControlShadowColor}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              TextElement.Foreground="{TemplateBinding Foreground}"/>
+                        </c:PuffBorder>
+                        <Border x:Name="Shine" CornerRadius="{Binding CornerRadius, ElementName=Bd}" Background="{DynamicResource LineBrush}" Opacity="0" IsHitTestVisible="False"/>
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource LineBrush}"/>
-                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource FaintBrush}"/>
+                            <Setter TargetName="Shine" Property="Opacity" Value="1"/>
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource ControlEdgeHoverBrush}"/>
                         </Trigger>
                         <Trigger Property="IsPressed" Value="True">
                             <Setter TargetName="Bd" Property="Opacity" Value="0.7"/>
@@ -152,6 +152,13 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+
+    <!-- Warnknopf (Entfernen u. ä.): wie der Zweitknopf, in gedämpftem Rot -->
+    <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource GhostButton}">
+        <Setter Property="Foreground" Value="{DynamicResource DangerInkBrush}"/>
+        <Setter Property="Background" Value="{DynamicResource DangerFillBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource DangerEdgeBrush}"/>
     </Style>
 
     <!-- Runder Symbolknopf (Segoe Fluent Icons) -->
@@ -220,10 +227,11 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <Grid>
-                        <Border x:Name="Bd" CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource Self}, Converter={StaticResource PillRadius}}"
-                                Background="{DynamicResource AccentBrush}" BorderBrush="Transparent" BorderThickness="1.5">
+                        <c:PuffBorder x:Name="Bd" CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource Self}, Converter={StaticResource PillRadius}}"
+                                Background="{DynamicResource AccentBrush}" BorderBrush="Transparent" BorderThickness="1.5"
+                                Sheen="{DynamicResource AccentSheenBrush}" Rim="{DynamicResource AccentRimBrush}" Shadow="{DynamicResource AccentShadowColor}">
                             <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}"/>
-                        </Border>
+                        </c:PuffBorder>
                         <Ellipse x:Name="Shine" Fill="#2EFFFFFF" Opacity="0" IsHitTestVisible="False"/>
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -253,9 +261,11 @@
             <Setter.Value>
                 <ControlTemplate TargetType="RadioButton">
                     <Grid x:Name="Root" Background="Transparent" SnapsToDevicePixels="True">
+                        <c:PuffBorder x:Name="TabPill" Margin="0,7" CornerRadius="16" Opacity="0" Background="{DynamicResource TabPillBrush}"
+                                      Sheen="{DynamicResource ControlSheenBrush}" Rim="{DynamicResource ControlRimBrush}" Shadow="{DynamicResource ControlShadowColor}"/>
                         <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"
                                           TextElement.Foreground="{TemplateBinding Foreground}"/>
-                        <Border x:Name="Line" Height="2" CornerRadius="1" Background="{DynamicResource AccentBrush}" VerticalAlignment="Bottom"
+                        <Border x:Name="Line" Height="2" CornerRadius="1" Background="{DynamicResource TabLineBrush}" VerticalAlignment="Bottom"
                                 Margin="13,0" RenderTransformOrigin="0.5,0.5">
                             <Border.RenderTransform>
                                 <ScaleTransform x:Name="LineScale" ScaleX="0"/>
@@ -267,7 +277,8 @@
                             <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource TabActiveInkBrush}"/>
+                            <Setter TargetName="TabPill" Property="Opacity" Value="1"/>
                             <Trigger.EnterActions>
                                 <BeginStoryboard>
                                     <Storyboard>
@@ -305,8 +316,9 @@
                     <Grid Background="Transparent" SnapsToDevicePixels="True">
                         <Border x:Name="Hover" Margin="0,13" Opacity="0" Background="{DynamicResource InkBrush}"
                                 CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource Self}, Converter={StaticResource PillRadius}}"/>
-                        <Border x:Name="Pill" Margin="0,13" Opacity="0" Background="{DynamicResource InkBrush}"
-                                CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource Self}, Converter={StaticResource PillRadius}}"/>
+                        <c:PuffBorder x:Name="Pill" Margin="0,11" Opacity="0" Background="{DynamicResource NavPillBrush}"
+                                CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource Self}, Converter={StaticResource PillRadius}}"
+                                Sheen="{DynamicResource NavPillSheenBrush}" Rim="{DynamicResource NavPillRimBrush}" Shadow="{DynamicResource NavPillShadowColor}"/>
                         <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"
                                           TextElement.Foreground="{TemplateBinding Foreground}"/>
                     </Grid>
@@ -316,11 +328,11 @@
                             <Setter TargetName="Hover" Property="Opacity" Value="0.08"/>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource NavActiveInkBrush}"/>
                             <Trigger.EnterActions>
                                 <BeginStoryboard>
                                     <Storyboard>
-                                        <DoubleAnimation Storyboard.TargetName="Pill" Storyboard.TargetProperty="Opacity" To="0.16" Duration="0:0:0.22">
+                                        <DoubleAnimation Storyboard.TargetName="Pill" Storyboard.TargetProperty="Opacity" To="1" Duration="0:0:0.22">
                                             <DoubleAnimation.EasingFunction><CubicEase EasingMode="EaseOut"/></DoubleAnimation.EasingFunction>
                                         </DoubleAnimation>
                                     </Storyboard>
@@ -353,7 +365,8 @@
                 <ControlTemplate TargetType="RadioButton">
                     <Grid Background="Transparent" SnapsToDevicePixels="True">
                         <Ellipse x:Name="Hover" Width="38" Height="38" Opacity="0" Fill="{DynamicResource InkBrush}"/>
-                        <Ellipse x:Name="Pill" Width="38" Height="38" Opacity="0" Fill="{DynamicResource InkBrush}"/>
+                        <c:PuffBorder x:Name="Pill" Width="38" Height="38" CornerRadius="19" Opacity="0" Background="{DynamicResource NavPillBrush}"
+                                      Sheen="{DynamicResource NavPillSheenBrush}" Rim="{DynamicResource NavPillRimBrush}" Shadow="{DynamicResource NavPillShadowColor}"/>
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}"/>
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -362,8 +375,8 @@
                             <Setter TargetName="Hover" Property="Opacity" Value="0.08"/>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
-                            <Setter TargetName="Pill" Property="Opacity" Value="0.16"/>
+                            <Setter Property="Foreground" Value="{DynamicResource NavActiveInkBrush}"/>
+                            <Setter TargetName="Pill" Property="Opacity" Value="1"/>
                         </Trigger>
                     </ControlTemplate.Triggers>
                 </ControlTemplate>
@@ -383,20 +396,26 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
-                    <Border x:Name="Bd" CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource Self}, Converter={StaticResource PillRadius}}" Background="Transparent" BorderBrush="{DynamicResource GlassRimBrush}"
-                            BorderThickness="1" Padding="{TemplateBinding Padding}">
-                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
-                                          TextElement.Foreground="{TemplateBinding Foreground}"/>
-                    </Border>
+                    <Grid>
+                        <c:PuffBorder x:Name="Bd" CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource Self}, Converter={StaticResource PillRadius}}" Background="{DynamicResource ControlFillBrush}"
+                                BorderBrush="{DynamicResource ControlEdgeBrush}" BorderThickness="1" Padding="{TemplateBinding Padding}"
+                                Sheen="{DynamicResource ControlSheenBrush}" Rim="{DynamicResource ControlRimBrush}" Shadow="{DynamicResource ControlShadowColor}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              TextElement.Foreground="{TemplateBinding Foreground}"/>
+                        </c:PuffBorder>
+                        <Border x:Name="Shine" CornerRadius="{Binding CornerRadius, ElementName=Bd}" Background="{DynamicResource LineBrush}" Opacity="0" IsHitTestVisible="False"/>
+                    </Grid>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource LineBrush}"/>
+                            <Setter TargetName="Shine" Property="Opacity" Value="1"/>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
-                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentLineBrush}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource ChipOnInkBrush}"/>
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ChipOnFillBrush}"/>
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource ChipOnEdgeBrush}"/>
+                            <Setter TargetName="Bd" Property="Rim" Value="{DynamicResource ChipOnRimBrush}"/>
+                            <Setter TargetName="Bd" Property="Shadow" Value="{DynamicResource ChipOnShadowColor}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Bd" Property="Opacity" Value="0.4"/>
@@ -418,19 +437,21 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ToggleButton">
-                    <Border x:Name="Bd" CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource Self}, Converter={StaticResource PillRadius}}" Background="Transparent" BorderBrush="Transparent"
+                    <c:PuffBorder x:Name="Bd" CornerRadius="{Binding ActualHeight, RelativeSource={RelativeSource Self}, Converter={StaticResource PillRadius}}" Background="Transparent" BorderBrush="Transparent"
                             BorderThickness="1" Padding="{TemplateBinding Padding}">
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"
                                           TextElement.Foreground="{TemplateBinding Foreground}"/>
-                    </Border>
+                    </c:PuffBorder>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter Property="Foreground" Value="{DynamicResource InkBrush}"/>
                         </Trigger>
                         <Trigger Property="IsChecked" Value="True">
-                            <Setter Property="Foreground" Value="{DynamicResource AccentBrush}"/>
-                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource AccentSoftBrush}"/>
-                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource AccentLineBrush}"/>
+                            <Setter Property="Foreground" Value="{DynamicResource ChipOnInkBrush}"/>
+                            <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ChipOnFillBrush}"/>
+                            <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource ChipOnEdgeBrush}"/>
+                            <Setter TargetName="Bd" Property="Rim" Value="{DynamicResource ChipOnRimBrush}"/>
+                            <Setter TargetName="Bd" Property="Shadow" Value="{DynamicResource ChipOnShadowColor}"/>
                         </Trigger>
                         <Trigger Property="IsEnabled" Value="False">
                             <Setter TargetName="Bd" Property="Opacity" Value="0.4"/>
@@ -482,11 +503,12 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="TextBox">
-                    <Border x:Name="Bd" CornerRadius="10" Background="{DynamicResource LineBrush}" BorderBrush="{DynamicResource GlassRimBrush}"
-                            BorderThickness="1" SnapsToDevicePixels="True">
+                    <c:PuffBorder x:Name="Bd" CornerRadius="{DynamicResource InputRadius}"
+                            Background="{DynamicResource InputFillBrush}" BorderBrush="{DynamicResource InputEdgeBrush}"
+                            Rim="{DynamicResource InsetRimBrush}" BorderThickness="1" SnapsToDevicePixels="True">
                         <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"
                                       VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled" Focusable="False"/>
-                    </Border>
+                    </c:PuffBorder>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource FaintBrush}"/>
@@ -517,11 +539,12 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="PasswordBox">
-                    <Border x:Name="Bd" CornerRadius="10" Background="{DynamicResource LineBrush}" BorderBrush="{DynamicResource GlassRimBrush}"
-                            BorderThickness="1" SnapsToDevicePixels="True">
+                    <c:PuffBorder x:Name="Bd" CornerRadius="{DynamicResource InputRadius}"
+                            Background="{DynamicResource InputFillBrush}" BorderBrush="{DynamicResource InputEdgeBrush}"
+                            Rim="{DynamicResource InsetRimBrush}" BorderThickness="1" SnapsToDevicePixels="True">
                         <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}" VerticalAlignment="Center"
                                       VerticalScrollBarVisibility="Disabled" HorizontalScrollBarVisibility="Disabled" Focusable="False"/>
-                    </Border>
+                    </c:PuffBorder>
                     <ControlTemplate.Triggers>
                         <Trigger Property="IsMouseOver" Value="True">
                             <Setter TargetName="Bd" Property="BorderBrush" Value="{DynamicResource FaintBrush}"/>
@@ -551,11 +574,11 @@
                             <ColumnDefinition Width="Auto"/>
                             <ColumnDefinition Width="*"/>
                         </Grid.ColumnDefinitions>
-                        <Border x:Name="Box" Width="20" Height="20" CornerRadius="6" BorderThickness="1.5" BorderBrush="{DynamicResource FaintBrush}"
-                                Background="Transparent" VerticalAlignment="Top" Margin="0,1,0,0">
+                        <c:PuffBorder x:Name="Box" Width="20" Height="20" CornerRadius="6" BorderThickness="1.5" BorderBrush="{DynamicResource FaintBrush}"
+                                Background="{DynamicResource CheckFillBrush}" Rim="{DynamicResource InsetRimBrush}" VerticalAlignment="Top" Margin="0,1,0,0">
                             <TextBlock x:Name="Tick" Text="&#xE73E;" FontFamily="{StaticResource IconFont}" FontSize="12" Visibility="Collapsed"
                                        Foreground="{DynamicResource OnAccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                        </Border>
+                        </c:PuffBorder>
                         <ContentPresenter Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="True"
                                           TextElement.Foreground="{TemplateBinding Foreground}"/>
                     </Grid>
@@ -711,7 +734,7 @@
                     <Grid>
                         <Grid x:Name="PART_Clip">
                             <Border Background="{DynamicResource BgBrush}"/>
-                            <Rectangle x:Name="PART_Blur" Margin="-48">
+                            <Rectangle x:Name="PART_Blur" Margin="-48" Visibility="{DynamicResource GlassBlurVisibility}">
                                 <Rectangle.Effect>
                                     <BlurEffect Radius="40" KernelType="Gaussian" RenderingBias="Performance"/>
                                 </Rectangle.Effect>
@@ -720,7 +743,7 @@
                             <Border Background="{TemplateBinding Background}"/>
                             <Border Background="{DynamicResource GlassSheenBrush}" IsHitTestVisible="False"/>
                         </Grid>
-                        <Border CornerRadius="{TemplateBinding EffectiveCornerRadius}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" IsHitTestVisible="False"/>
+                        <Border CornerRadius="{TemplateBinding EffectiveCornerRadius}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{DynamicResource PanelRimThickness}" IsHitTestVisible="False"/>
                         <ContentPresenter Margin="{TemplateBinding Padding}"/>
                     </Grid>
                 </ControlTemplate>
@@ -728,24 +751,20 @@
         </Setter>
     </Style>
 
-    <!-- Streifen über die ganze Breite (Navigation): dunkel getöntes Milchglas ohne Rahmen, das unten weich in den Inhalt ausläuft -->
-    <Style x:Key="BarGlass" TargetType="c:GlassPanel" BasedOn="{StaticResource {x:Type c:GlassPanel}}">
-        <Setter Property="CornerRadius" Value="0"/>
+    <!-- Schwebende Pille (Navigation, Mini-Player): wie die Glas-Fläche, mit Schatten darunter -->
+    <Style x:Key="FloatGlass" TargetType="c:GlassPanel" BasedOn="{StaticResource {x:Type c:GlassPanel}}">
+        <Setter Property="CornerRadius" Value="40"/>
         <Setter Property="Background" Value="{DynamicResource BarTintBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource PillRimBrush}"/>
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="c:GlassPanel">
                     <Grid>
+                        <c:PuffBorder CornerRadius="{TemplateBinding EffectiveCornerRadius}" Shadow="{DynamicResource PanelShadowColor}"
+                                      ShadowDepth="6" ShadowSpread="18" IsHitTestVisible="False"/>
                         <Grid x:Name="PART_Clip">
-                            <Grid.OpacityMask>
-                                <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                    <GradientStop Color="#FF000000" Offset="0"/>
-                                    <GradientStop Color="#F2000000" Offset="0.55"/>
-                                    <GradientStop Color="#00000000" Offset="1"/>
-                                </LinearGradientBrush>
-                            </Grid.OpacityMask>
                             <Border Background="{DynamicResource BgBrush}"/>
-                            <Rectangle x:Name="PART_Blur" Margin="-48">
+                            <Rectangle x:Name="PART_Blur" Margin="-48" Visibility="{DynamicResource GlassBlurVisibility}">
                                 <Rectangle.Effect>
                                     <BlurEffect Radius="40" KernelType="Gaussian" RenderingBias="Performance"/>
                                 </Rectangle.Effect>
@@ -753,33 +772,7 @@
                             <Border Background="{TemplateBinding Background}"/>
                             <Border Background="{DynamicResource GlassSheenBrush}" IsHitTestVisible="False"/>
                         </Grid>
-                        <ContentPresenter Margin="{TemplateBinding Padding}"/>
-                    </Grid>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-
-    <!-- Streifen am unteren Rand (Mini-Player): Milchglas mit feiner Lichtkante oben -->
-    <Style x:Key="DockGlass" TargetType="c:GlassPanel" BasedOn="{StaticResource {x:Type c:GlassPanel}}">
-        <Setter Property="CornerRadius" Value="0"/>
-        <Setter Property="Padding" Value="0"/>
-        <Setter Property="Background" Value="{DynamicResource BarTintBrush}"/>
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="c:GlassPanel">
-                    <Grid>
-                        <Grid x:Name="PART_Clip">
-                            <Border Background="{DynamicResource BgBrush}"/>
-                            <Rectangle x:Name="PART_Blur" Margin="-48">
-                                <Rectangle.Effect>
-                                    <BlurEffect Radius="40" KernelType="Gaussian" RenderingBias="Performance"/>
-                                </Rectangle.Effect>
-                            </Rectangle>
-                            <Border Background="{TemplateBinding Background}"/>
-                            <Border Background="{DynamicResource GlassSheenBrush}" IsHitTestVisible="False"/>
-                        </Grid>
-                        <Border BorderBrush="{DynamicResource GlassEdgeBrush}" BorderThickness="0,1,0,0" IsHitTestVisible="False"/>
+                        <Border CornerRadius="{TemplateBinding EffectiveCornerRadius}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{DynamicResource PanelRimThickness}" IsHitTestVisible="False"/>
                         <ContentPresenter Margin="{TemplateBinding Padding}"/>
                     </Grid>
                 </ControlTemplate>
@@ -794,7 +787,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="c:HeroArt">
                     <Grid>
-                        <Rectangle RadiusX="{TemplateBinding Radius}" RadiusY="{TemplateBinding Radius}" Fill="#FF0B1423"/>
+                        <Rectangle RadiusX="{TemplateBinding Radius}" RadiusY="{TemplateBinding Radius}" Fill="{DynamicResource ArtBaseBrush}"/>
                         <Rectangle RadiusX="{TemplateBinding Radius}" RadiusY="{TemplateBinding Radius}">
                             <Rectangle.Fill>
                                 <RadialGradientBrush Center="0.9,0.1" GradientOrigin="0.9,0.1" RadiusX="0.8" RadiusY="1">
@@ -848,7 +841,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="RepeatButton">
-                    <Border Height="4" CornerRadius="2" Background="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
+                    <Border Height="{DynamicResource TrackHeight}" CornerRadius="4" Background="{DynamicResource AccentBrush}" VerticalAlignment="Center"/>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -857,7 +850,8 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Thumb">
-                    <Ellipse Width="14" Height="14" Fill="{DynamicResource AccentBrush}"/>
+                    <c:PuffBorder Width="{DynamicResource ThumbSize}" Height="{DynamicResource ThumbSize}" CornerRadius="9" Background="{DynamicResource AccentBrush}"
+                                  Rim="{DynamicResource ChipOnRimBrush}" Shadow="{DynamicResource ChipOnShadowColor}" ShadowDepth="2" ShadowSpread="6"/>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
@@ -870,7 +864,7 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Slider">
                     <Grid Height="22" Background="Transparent">
-                        <Border Height="4" CornerRadius="2" Background="{TemplateBinding Background}" VerticalAlignment="Center"/>
+                        <c:PuffBorder Height="{DynamicResource TrackHeight}" CornerRadius="4" Background="{TemplateBinding Background}" Rim="{DynamicResource InsetRimBrush}" VerticalAlignment="Center"/>
                         <Track x:Name="PART_Track">
                             <Track.DecreaseRepeatButton><RepeatButton Command="Slider.DecreaseLarge" Style="{StaticResource SeekFill}"/></Track.DecreaseRepeatButton>
                             <Track.IncreaseRepeatButton><RepeatButton Command="Slider.IncreaseLarge" Style="{StaticResource ScrollNoButton}"/></Track.IncreaseRepeatButton>

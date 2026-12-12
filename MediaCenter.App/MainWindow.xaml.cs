@@ -107,7 +107,7 @@ public partial class MainWindow : Window, IShell
     /// <summary>Lässt unten Platz für die Audio-Leiste, damit sie keine Inhalte verdeckt.</summary>
     private void UpdateBottomInset()
     {
-        var inset = Mini.IsVisible ? 72 : 0;
+        var inset = Mini.IsVisible ? 86 : 0; // Höhe des Mini-Players samt Abstand zum Rand
         PageHost.Margin = new Thickness(0, 0, 0, inset);
         Toasts.Margin = new Thickness(0, 0, 0, 26 + inset);
     }

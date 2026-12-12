@@ -40,11 +40,15 @@ public partial class CardView : UserControl
             // Ohne Poster steht der Titel schon im Platzhalter.
             if (item.Image is null) OverlayTitle.Visibility = Visibility.Collapsed;
         }
-        PosterArt.Width = Width - 3;
+        PosterArt.Width = Width;
         ToolTip = item.Title;
 
         // Der Rahmen schneidet seinen Inhalt nicht rund zu (anders als einen Hintergrund), also schneidet die Karte selbst.
-        PosterContent.SizeChanged += (_, e) => PosterContent.Clip = new RectangleGeometry(new Rect(0, 0, e.NewSize.Width, e.NewSize.Height), 10.5, 10.5);
+        PosterContent.SizeChanged += (_, e) =>
+        {
+            var radius = ((CornerRadius)FindResource("PosterRadius")).TopLeft;
+            PosterContent.Clip = new RectangleGeometry(new Rect(0, 0, e.NewSize.Width, e.NewSize.Height), radius, radius);
+        };
 
         if (item.Image is { } image)
         {
@@ -81,6 +85,8 @@ public partial class CardView : UserControl
             Highlight(IsKeyboardFocused);
             EndPreview();
         };
+        // Beim Seitenwechsel (Klick auf die Karte) kommt kein MouseLeave; eine noch ladende Vorschau muss trotzdem enden.
+        Unloaded += (_, _) => EndPreview();
         GotKeyboardFocus += (_, _) => Highlight(true);
         LostKeyboardFocus += (_, _) => Highlight(IsMouseOver);
         MouseLeftButtonUp += (_, e) =>
@@ -154,14 +160,16 @@ public partial class CardView : UserControl
 
     private void Highlight(bool on)
     {
-        // Heller Ring wie bei Disney+; die Info auf dem Poster blendet ein, der flache Schatten darunter aus.
-        Poster.BorderBrush = (Brush)FindResource(on ? "InkBrush" : "GlassEdgeBrush");
+        // Die Info auf dem Poster blendet ein, der flache Schatten darunter aus; den Ring gibt es nur ohne Maus.
+        FocusRing.Visibility = on && IsKeyboardFocused && !IsMouseOver ? Visibility.Visible : Visibility.Collapsed;
         InfoPanel.BeginAnimation(OpacityProperty, new DoubleAnimation(on ? 1 : 0, TimeSpan.FromMilliseconds(on ? 180 : 120)));
         Shade.BeginAnimation(OpacityProperty, new DoubleAnimation(on ? 0 : 1, TimeSpan.FromMilliseconds(120)));
         // Der Schatten kostet Zeit und gehört darum nur zur Karte unter dem Zeiger.
         Poster.Effect = on ? new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 26, ShadowDepth = 8, Direction = 270, Opacity = 0.45, Color = Colors.Black } : null;
-        var scale = on ? 1.035 : 1.0;
-        var animation = new DoubleAnimation(scale, TimeSpan.FromMilliseconds(120)) { EasingFunction = new QuadraticEase() };
+        var scale = on ? (double)FindResource("PosterHoverScale") : 1.0;
+        var bounce = on ? (double)FindResource("PosterHoverBounce") : 0.0;
+        IEasingFunction easing = bounce > 0 ? new BackEase { Amplitude = bounce } : new QuadraticEase();
+        var animation = new DoubleAnimation(scale, TimeSpan.FromMilliseconds(bounce > 0 ? 260 : 120)) { EasingFunction = easing };
         Scale.BeginAnimation(ScaleTransform.ScaleXProperty, animation);
         Scale.BeginAnimation(ScaleTransform.ScaleYProperty, animation);
         // Eine noch zurückgleitende Karte bleibt über ihrer Nachbarin.
@@ -217,7 +225,8 @@ public partial class CardView : UserControl
         };
         video.MediaOpened += (_, _) =>
         {
-            if (hover == _hover && _video == video) Expand(video);
+            // Unloaded kommt verzögert: das Video kann sich öffnen, wenn die Karte schon nicht mehr im Fenster hängt.
+            if (hover == _hover && _video == video && PresentationSource.FromVisual(this) is not null) Expand(video);
         };
         video.MediaEnded += (_, _) =>
         {

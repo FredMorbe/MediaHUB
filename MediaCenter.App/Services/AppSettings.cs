@@ -21,6 +21,13 @@ public sealed class AppSettings
     /// <summary>"system", "light" oder "dark".</summary>
     public string Mode { get; set; } = "system";
 
+    public const string DesignGlas = "glas";
+
+    public const string DesignClay = "clay";
+
+    /// <summary>Formensprache der Oberfläche: "glas" oder "clay" (<see cref="Theming.DesignStyle"/>).</summary>
+    public string Design { get; set; } = DesignGlas;
+
     /// <summary>Id eines Farbstils aus <see cref="Theming.Palettes"/>.</summary>
     public string Palette { get; set; } = "signal";
 
@@ -205,6 +212,8 @@ public sealed class AppSettings
                 if (!Enum.TryParse<System.Windows.Input.Key>(key, out var parsed) || !Enum.IsDefined(parsed))
                     throw new ArgumentException($"Die Taste „{key}“ in KeyBindings gibt es nicht.");
             }
+            if (settings.Design is not (DesignGlas or DesignClay))
+                throw new ArgumentException($"Design „{settings.Design}“ ist unbekannt (glas oder clay).");
             if (settings.GpuMode is not (GpuAuto or GpuOn or GpuOff))
                 throw new ArgumentException($"GpuMode „{settings.GpuMode}“ ist unbekannt (auto, on oder off).");
             if (settings.GpuAutoResult is not (null or "ok" or "failed"))

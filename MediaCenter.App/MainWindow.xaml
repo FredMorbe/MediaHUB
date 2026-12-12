@@ -48,7 +48,7 @@
             <Rectangle>
                 <Rectangle.Fill>
                     <RadialGradientBrush Center="0.9,0.0" GradientOrigin="0.9,0.0" RadiusX="0.7" RadiusY="0.8">
-                        <GradientStop Color="{DynamicResource AccentSoftColor}" Offset="0"/>
+                        <GradientStop Color="{DynamicResource BackdropGlowColor}" Offset="0"/>
                         <GradientStop Color="{DynamicResource AccentClearColor}" Offset="1"/>
                     </RadialGradientBrush>
                 </Rectangle.Fill>
@@ -56,8 +56,8 @@
             <Rectangle>
                 <Rectangle.Fill>
                     <RadialGradientBrush Center="0.0,1.0" GradientOrigin="0.0,1.0" RadiusX="0.6" RadiusY="0.7">
-                        <GradientStop Color="{DynamicResource Accent2SoftColor}" Offset="0"/>
-                        <GradientStop Color="{DynamicResource Accent2ClearColor}" Offset="1"/>
+                        <GradientStop Color="{DynamicResource BackdropGlow2Color}" Offset="0"/>
+                        <GradientStop Color="{DynamicResource AccentClearColor}" Offset="1"/>
                     </RadialGradientBrush>
                 </Rectangle.Fill>
             </Rectangle>
@@ -75,7 +75,7 @@
         </Grid>
 
         <!-- Navigation oben wie bei Netflix: Logo links bündig mit dem Inhalt, Reiter als Pillen, Symbole rechts -->
-        <c:GlassPanel x:Name="Nav" Style="{StaticResource BarGlass}" VerticalAlignment="Top" Height="60" Padding="48,0,40,0">
+        <c:GlassPanel x:Name="Nav" Style="{StaticResource FloatGlass}" VerticalAlignment="Top" Height="60" Margin="18,10,18,0" Padding="30,0,22,0">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto"/>

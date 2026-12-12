@@ -110,6 +110,13 @@ public sealed class SettingsPage : UserControl
                 }))),
             "Modus");
         RebuildTiles();
+        var design = PageParts.Segmented("design",
+            new[] { (DesignStyle.Glas, "Glas"), (DesignStyle.Clay, "Clay") }
+                .Select(d => (d.Item2, _theme.Design == d.Item1, (Action)(() =>
+                {
+                    if (_theme.Design != d.Item1) _theme.SetDesign(d.Item1);
+                }))),
+            "Design");
 
         var settings = _shell.Services.Settings;
         var gpu = PageParts.Segmented("gpu-rendering",
@@ -160,8 +167,9 @@ public sealed class SettingsPage : UserControl
             Children =
             {
                 PageParts.Group(
+                    PageParts.SettingRow("Design", "Glas: durchscheinende Flächen mit feinen Lichtkanten. Clay: deckende, weiche Flächen mit gepolsterten Kanten. Gilt sofort.", design),
                     PageParts.SettingRow("Modus", "„System“ folgt der Einstellung von Windows.", modes),
-                    PageParts.SettingRow("Farbstil", "Akzentfarbe für Knöpfe, Hervorhebungen und Farbverläufe; je Modus auf Kontrast abgestimmt.", _paletteTiles, stacked: true),
+                    PageParts.SettingRow("Farbstil", "Akzentfarbe für Knöpfe, Hervorhebungen und Farbverläufe, in beiden Designs; je Modus auf Kontrast abgestimmt.", _paletteTiles, stacked: true),
                     PageParts.SettingRow("Reiter in der Leiste", "Hervorgehoben sind die Reiter, die oben erscheinen; ein Klick blendet einen aus oder wieder ein. „Einstellungen“ bleibt immer sichtbar. Der Start öffnet weiterhin die Startseite.", tabs, stacked: true),
                     PageParts.SettingRow("Immer im Vollbild starten", "Die App öffnet sich ohne Fensterrahmen über den ganzen Bildschirm. Im Betrieb schaltet der Knopf oben rechts in der Navigation (oder F11) das Vollbild um.", fullscreen),
                     PageParts.SettingRow("GPU-Beschleunigung", "Oberfläche über die Grafikkarte zeichnen. Automatisch nutzt sie und prüft einmal, ob das Fenster etwas zeigt: Auf manchen Rechnern (z. B. Intel Arc mit NVIDIA) bleibt es sonst weiß, dann wechselt die App von selbst auf Software. Gilt nach einem Neustart; bei weißem Fenster in settings.json „GpuMode“ auf „off“ setzen. Videos laufen immer über die GPU." + gpuNote, gpu)),

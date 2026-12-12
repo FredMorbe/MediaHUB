@@ -18,7 +18,7 @@
                         <ColumnDefinition Width="Auto"/>
                         <ColumnDefinition Width="680"/>
                     </Grid.ColumnDefinitions>
-                    <Border x:Name="PosterFrame" Width="240" Height="360" CornerRadius="14" ClipToBounds="True" VerticalAlignment="Bottom"
+                    <Border x:Name="PosterFrame" Width="240" Height="360" CornerRadius="{DynamicResource PosterRadius}" ClipToBounds="True" VerticalAlignment="Bottom"
                             Margin="0,0,40,0" Visibility="Collapsed"/>
                     <StackPanel Grid.Column="1">
                         <TextBlock x:Name="Kicker" Style="{StaticResource KickerText}" Margin="0,0,0,8"/>

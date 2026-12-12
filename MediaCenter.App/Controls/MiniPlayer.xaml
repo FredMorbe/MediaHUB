@@ -3,8 +3,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:c="clr-namespace:MediaCenter.App.Controls">
     <!-- Durchgehende Leiste wie bei Spotify: links Titel, in der Mitte Steuerung mit Zeitleiste, rechts Lautstärke -->
-    <c:GlassPanel Height="72" Style="{StaticResource DockGlass}">
-        <Grid Margin="16,0">
+    <c:GlassPanel Height="72" Margin="18,0,18,14" Padding="0" Style="{StaticResource FloatGlass}">
+        <Grid Margin="12,0,18,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="3*" MinWidth="200"/>
                 <ColumnDefinition Width="4*"/>
@@ -17,7 +17,7 @@
                     <ColumnDefinition Width="*"/>
                     <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
-                <Border x:Name="CoverBox" Width="48" Height="48" CornerRadius="4" Background="{DynamicResource CardBgBrush}">
+                <Border x:Name="CoverBox" Width="48" Height="48" CornerRadius="24" Background="{DynamicResource CardBgBrush}">
                     <TextBlock x:Name="CoverGlyph" Text="&#xE8D6;" FontFamily="{StaticResource IconFont}" FontSize="22"
                                Foreground="{DynamicResource MutedBrush}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                 </Border>

@@ -81,6 +81,47 @@ public sealed class FolderWatcherTests : IDisposable
         Assert.Equal(new long[] { 7 }, _batches[0]);
     }
 
+    // Windows meldet beim Kopieren nur den Anfang und das Schließen, dazwischen nichts – auch wenn das viel länger als die Ruhepause dauert.
+    [Theory]
+    [InlineData("Film.mkv")]
+    [InlineData(@"Serie\Staffel 1\S01E01.mkv")]
+    public async Task A_file_that_is_still_being_written_is_reported_only_after_it_is_closed(string name)
+    {
+        _watcher.Watch(new[] { new WatchTarget(7, _root) });
+        var path = Path.Combine(_root, name);
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+
+        await using (var stream = File.Create(path))
+        {
+            await stream.WriteAsync(new byte[1024]);
+            await stream.FlushAsync();
+            await Task.Delay(Settle * 3);
+            // die neuen Ordner selbst dürfen auch nicht vorab gemeldet werden
+            Assert.Equal(0, Batches);
+        }
+
+        Assert.True(await WaitForAsync(() => Batches > 0));
+        await Task.Delay(Settle * 3);
+        Assert.Equal(1, Batches);
+    }
+
+    [Fact]
+    public async Task A_finished_file_is_reported_while_another_one_is_still_being_written()
+    {
+        _watcher.Watch(new[] { new WatchTarget(7, _root) });
+
+        await using (var stream = File.Create(Path.Combine(_root, "Aufnahme.mkv")))
+        {
+            File.WriteAllText(Path.Combine(_root, "Fertig.mkv"), "x");
+
+            Assert.True(await WaitForAsync(() => Batches == 1));
+            await Task.Delay(Settle * 3);
+            Assert.Equal(1, Batches);
+        }
+
+        Assert.True(await WaitForAsync(() => Batches == 2));
+    }
+
     [Fact]
     public async Task Files_in_subfolders_deletions_and_renames_are_reported()
     {

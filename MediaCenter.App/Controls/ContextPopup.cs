@@ -41,10 +41,11 @@ internal static class ContextPopup
         // Milchglas über allem (Seite, Navigation, Modale): das Popup ist ein eigenes Fenster, das Glas liest die Ebene dahinter über Bildschirmkoordinaten.
         var frame = new GlassPanel
         {
-            Layer = GlassLayer.Stage, MinWidth = 200, CornerRadius = new CornerRadius(14), Padding = new Thickness(6), Margin = new Thickness(14), Content = scroll,
+            Layer = GlassLayer.Stage, MinWidth = 200, Padding = new Thickness(6), Margin = new Thickness(14), Content = scroll,
             Effect = new System.Windows.Media.Effects.DropShadowEffect { BlurRadius = 28, ShadowDepth = 8, Direction = 270, Opacity = 0.38, Color = System.Windows.Media.Colors.Black },
         };
         frame.SetResourceReference(Control.BackgroundProperty, "SheetTintBrush");
+        frame.SetResourceReference(GlassPanel.CornerRadiusProperty, "MenuRadius");
         popup.Child = frame;
         popup.Closed += (_, _) => popup.Child = null;
         popup.IsOpen = true;
