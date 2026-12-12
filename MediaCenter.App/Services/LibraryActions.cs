@@ -25,6 +25,40 @@ public static class LibraryActions
         await AddAsync(shell, "Datei wird gelesen …", () => shell.Services.Model.Library.AddFileAsync(dialog.FileName));
     }
 
+    /// <summary>
+    /// Aus dem Explorer auf das Fenster gezogene Ordner, Videos und Disc-Abbilder hinzufügen. Alles andere wird genannt und übergangen;
+    /// scheitert ein Eintrag, kommen die übrigen trotzdem dran.
+    /// </summary>
+    public static async Task AddDroppedAsync(IShell shell, IReadOnlyList<string> paths)
+    {
+        var scans = new List<ScanResult>();
+        var rejected = new List<string>();
+        foreach (var path in paths)
+        {
+            var folder = Directory.Exists(path);
+            if (!folder && !MediaExtensions.Video.Contains(Path.GetExtension(path)) && !DiscDetector.IsImage(path))
+            {
+                rejected.Add(Path.GetFileName(path));
+                continue;
+            }
+            var library = shell.Services.Model.Library;
+            await shell.RunBusyAsync(folder ? "Ordner wird gescannt …" : "Datei wird gelesen …",
+                async () => scans.Add((folder ? await library.AddFolderAsync(path) : await library.AddFileAsync(path)).Scan));
+        }
+
+        if (rejected.Count > 0)
+        {
+            shell.ShowMessage(
+                $"Nicht hinzugefügt, weil weder Video noch Disc-Abbild oder Ordner: {string.Join(", ", rejected.Take(3))}{(rejected.Count > 3 ? $" und {rejected.Count - 3} weitere" : "")}.",
+                isError: true);
+        }
+        if (scans.Count == 0) return; // Fehler wurden bereits angezeigt
+
+        shell.ReloadView();
+        Report(shell, scans);
+        await shell.RefreshArtworkAsync();
+    }
+
     public static async Task RescanAsync(IShell shell)
     {
         if (_rescanning)

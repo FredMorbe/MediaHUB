@@ -73,6 +73,7 @@ public partial class MainWindow : Window, IShell
         };
         InitPlayer();
         InitTray();
+        InitFileDrop();
         SourceInitialized += (_, _) => StartMediaSession();
         Mini.Attach(Services.Audio, Services, () =>
         {

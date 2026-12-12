@@ -10,6 +10,10 @@ public static class Changelog
 {
     public static IReadOnlyList<ChangelogEntry> Entries { get; } = new[]
     {
+        new ChangelogEntry("0.24.0", "12.12.2026", new[]
+        {
+            "Videos, Disc-Abbilder (ISO) und ganze Ordner lassen sich aus dem Explorer auf das Fenster ziehen, um sie hinzuzufügen. Während ein Video läuft, ein Fenster offen ist oder im Kinderprofil geht das nicht.",
+        }),
         new ChangelogEntry("0.22.3", "12.12.2026", new[]
         {
             "Fernseher und Handy: Wurde nur der Ton für das Gerät umgewandelt (DTS, TrueHD), lagen angezeigte Stelle, gemerkter Fortschritt und Untertitel um einige Sekunden daneben, weil der Strom beim Bild schon am Keyframe vor der Startstelle begann. Jetzt beginnt er genau an der Startstelle. Liegt der Keyframe mehr als 30 Sekunden davor (sehr selten), bleibt es beim alten Verhalten.",
