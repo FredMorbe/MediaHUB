@@ -16,7 +16,10 @@ public partial class MainWindow
         {
             if (e.Data.GetData(DataFormats.FileDrop) is not string[] paths) return;
             e.Handled = true;
-            if (AcceptsFileDrop) await LibraryActions.AddDroppedAsync(this, paths);
+            if (!AcceptsFileDrop) return;
+            // Auf der Seite „Umbenennen“ kommen die Dateien in deren Liste, nicht in die Bibliothek.
+            if (PageHost.Content is Pages.BulkRenamePage rename) await rename.AddAsync(paths);
+            else await LibraryActions.AddDroppedAsync(this, paths);
         };
     }
 

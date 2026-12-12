@@ -119,7 +119,8 @@ public partial class MainWindow : Window, IShell
 
     // --- Navigation ----------------------------------------------------------------------------------------
 
-    // Symbolzeichen der Segoe-Symbolschrift: Laufwerk, Glocke, Zahnrad
+    // Symbolzeichen der Segoe-Symbolschrift: Laufwerk, Glocke, Zahnrad, Umbenennen
+    private const string RenameGlyph = "\uE8AC";
     private const string DriveGlyph = "\uEDA2";
     private const string InboxGlyph = "\uEA8F";
     private const string SettingsGlyph = "\uE713";
@@ -131,7 +132,7 @@ public partial class MainWindow : Window, IShell
         {
             (Section.Home, NavItems, null), (Section.Movies, NavItems, null), (Section.Series, NavItems, null),
             (Section.Music, NavItems, null), (Section.Radio, NavItems, null), (Section.Live, NavItems, null), (Section.Podcasts, NavItems, null),
-            (Section.Sources, UtilItems, DriveGlyph), (Section.Inbox, UtilItems, InboxGlyph), (Section.History, UtilItems, HistoryGlyph), (Section.Settings, UtilItems, SettingsGlyph),
+            (Section.Sources, UtilItems, DriveGlyph), (Section.Rename, UtilItems, RenameGlyph), (Section.Inbox, UtilItems, InboxGlyph), (Section.History, UtilItems, HistoryGlyph), (Section.Settings, UtilItems, SettingsGlyph),
         };
         foreach (var (section, host, glyph) in items)
         {
@@ -232,6 +233,7 @@ public partial class MainWindow : Window, IShell
             Section.History => new HistoryPage(this),
             Section.Sources => new SourcesPage(this),
             Section.Settings => new SettingsPage(this),
+            Section.Rename => new BulkRenamePage(this),
             _ => throw new ArgumentOutOfRangeException(nameof(section), section, null),
         }, section));
     }

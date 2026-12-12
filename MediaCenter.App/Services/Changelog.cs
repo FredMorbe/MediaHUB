@@ -10,6 +10,10 @@ public static class Changelog
 {
     public static IReadOnlyList<ChangelogEntry> Entries { get; } = new[]
     {
+        new ChangelogEntry("0.25.0", "12.12.2026", new[]
+        {
+            "Neuer Bereich „Umbenennen“: viele Videodateien auf einmal direkt auf dem Laufwerk umbenennen (Zeichen am Anfang oder Ende löschen, Suchen und Ersetzen, Text anfügen, nummerieren), mit Vorschau und Zurücknehmen. Untertitel und andere Begleitdateien ziehen mit; in der Bibliothek bleiben Titel und Fortschritt erhalten.",
+        }),
         new ChangelogEntry("0.24.0", "12.12.2026", new[]
         {
             "Videos, Disc-Abbilder (ISO) und ganze Ordner lassen sich aus dem Explorer auf das Fenster ziehen, um sie hinzuzufügen. Während ein Video läuft, ein Fenster offen ist oder im Kinderprofil geht das nicht.",
