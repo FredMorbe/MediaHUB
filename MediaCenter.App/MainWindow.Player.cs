@@ -1127,11 +1127,12 @@ public partial class MainWindow
 
     private WindowState _stateBeforeFullscreen = WindowState.Normal;
 
-    private bool _cursorOverPictureInPicture;
+    private bool _cursorOverVideo;
 
     /// <summary>
-    /// Steuerung zeigen bei Bewegung, Taste oder Pause; nach drei Sekunden Ruhe ausblenden. Im schwebenden Fenster
-    /// zählt nur die Maus über dem Fenster, ausgeblendet wird nach zehn Sekunden (auch bei Pause); kommt die Maus wieder über das Fenster, erscheint die Steuerung.
+    /// Steuerung zeigen bei Mausbewegung über dem Video, Taste oder Pause; nach drei Sekunden Ruhe ausblenden. Die Maus
+    /// außerhalb (anderer Bildschirm, anderes Fenster daneben) zählt nicht. Im schwebenden Fenster wird nach zehn Sekunden
+    /// ausgeblendet (auch bei Pause); kommt die Maus wieder über das Fenster, erscheint die Steuerung.
     /// </summary>
     private void UpdateControlsVisibility()
     {
@@ -1139,13 +1140,14 @@ public partial class MainWindow
         var over = false;
         if (GetCursorPos(out var cursor))
         {
-            over = compact && PointFromScreen(new Point(cursor.X, cursor.Y)) is { } point
-                && point.X >= 0 && point.Y >= 0 && point.X < ActualWidth && point.Y < ActualHeight;
+            var host = PlayerLayer.VideoHost;
+            var point = host.PointFromScreen(new Point(cursor.X, cursor.Y));
+            over = point.X >= 0 && point.Y >= 0 && point.X < host.ActualWidth && point.Y < host.ActualHeight;
             var moved = cursor.X != _lastCursor.X || cursor.Y != _lastCursor.Y;
             _lastCursor = cursor;
-            if ((moved && (!compact || over)) || (over && !_cursorOverPictureInPicture)) _lastActivity = DateTime.UtcNow;
+            if (over && (moved || !_cursorOverVideo)) _lastActivity = DateTime.UtcNow;
         }
-        _cursorOverPictureInPicture = over;
+        _cursorOverVideo = over;
         var idle = DateTime.UtcNow - _lastActivity > TimeSpan.FromSeconds(compact ? 10 : 3);
         _overlay.SetControlsVisible(!(idle && (compact || !_paused) && !_overlay.IsMenuOpen
             && !(compact && _overlay.IsNextCountdownVisible)));

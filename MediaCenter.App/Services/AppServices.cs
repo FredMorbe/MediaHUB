@@ -371,6 +371,7 @@ public sealed class AppServices : IDisposable
         var restoredFrom = BackupService.ApplyPendingRestore(AppSettings.DataDirectory);
         var settings = AppSettings.Load();
         var db = new LibraryDb(Path.Combine(AppSettings.DataDirectory, "library.db"));
+        db.MergeSameNameSeries(); // auch Bestände, die schon doppelt angelegt sind, ohne auf einen Scan zu warten
         var probe = FfprobeReader.FromEnvironment();
         var ffmpeg = FfmpegTool.FromEnvironment();
         var cache = Path.Combine(AppSettings.DataDirectory, "artwork");

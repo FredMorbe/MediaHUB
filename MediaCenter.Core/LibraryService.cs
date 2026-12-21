@@ -9,7 +9,16 @@ public sealed record ScanResult(
     int Added, int Updated, int Unchanged, int MarkedMissing, IReadOnlyList<ScanFailure> Failures, bool Offline = false, int Moved = 0, int Restored = 0)
 {
     public static ScanResult OfflineResult { get; } = new(0, 0, 0, 0, Array.Empty<ScanFailure>(), Offline: true);
+
+    /// <summary>Volle Pfade der Dateien, die der Scan ausgelassen hat, weil der Nutzer sie aus der Bibliothek entfernt hat.</summary>
+    public IReadOnlyList<string> SkippedRemoved { get; init; } = Array.Empty<string>();
+
+    /// <summary>Gesetzt, wenn eine ausdrücklich hinzugefügte Datei schon in der Bibliothek war.</summary>
+    public AlreadyThere? AlreadyThere { get; init; }
 }
+
+/// <param name="Title">Unter welchem Namen die Datei in der Bibliothek steht (Folgen mit „S01E02“); null = noch ohne Titel (Inbox).</param>
+public sealed record AlreadyThere(string FileName, string? Title);
 
 public sealed record UnresolvedVolume(VolumeInfo Volume, VolumeMatch Match);
 
@@ -100,11 +109,25 @@ public sealed class LibraryService(LibraryDb db, IVolumeProvider volumes, IMedia
         var rel = Path.GetRelativePath(volume.RootPath, fullPath);
         if (rel == ".") rel = "";
         if (kind == SourceKind.File) db.UnremoveFile(volumeId, rel); // wer eine entfernte Datei ausdrücklich hinzufügt, will sie wieder
+        var known = kind == SourceKind.File && db.GetFilesUnder(volumeId, rel).ContainsKey(rel);
         var sourceId = db.AddSource(volumeId, kind, rel);
 
         var status = RefreshVolumes();
         var source = db.GetSources().Single(s => s.Id == sourceId);
-        return (sourceId, await ScanAsync(source, status, ct));
+        var result = await ScanAsync(source, status, ct);
+        if (known) result = result with { AlreadyThere = new AlreadyThere(Path.GetFileName(fullPath), LibraryNameOf(volumeId, rel)) };
+        return (sourceId, result);
+    }
+
+    private string? LibraryNameOf(long volumeId, string relPath)
+    {
+        bool Here(long volume, string rel) => volume == volumeId && rel.Equals(relPath, StringComparison.OrdinalIgnoreCase);
+
+        if (db.ListVideos().FirstOrDefault(v => Here(v.VolumeId, v.RelPath)) is { } video)
+        {
+            return video is { Season: { } season, Episode: { } episode, TitleName: { } series } ? $"{series} S{season:00}E{episode:00}" : video.TitleName;
+        }
+        return db.ListTracks().FirstOrDefault(t => Here(t.VolumeId, t.RelPath))?.Title;
     }
 
     /// <summary>
@@ -199,6 +222,7 @@ public sealed class LibraryService(LibraryDb db, IVolumeProvider volumes, IMedia
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var movedIds = new HashSet<long>();
         var failures = new List<ScanFailure>();
+        var skippedRemoved = new List<string>();
         int added = 0, updated = 0, unchanged = 0, moved = 0, restored = 0;
 
         foreach (var entry in EnumerateEntries(source, absolute))
@@ -207,7 +231,11 @@ public sealed class LibraryService(LibraryDb db, IVolumeProvider volumes, IMedia
 
             var path = entry.Path;
             var rel = Path.GetRelativePath(volume.RootPath, path);
-            if (removed.Contains(rel)) continue; // vom Nutzer aus der Bibliothek entfernt, liegt aber noch auf der Platte
+            if (removed.Contains(rel)) // vom Nutzer aus der Bibliothek entfernt, liegt aber noch auf der Platte
+            {
+                skippedRemoved.Add(path);
+                continue;
+            }
             seen.Add(rel);
 
             // Eine Disc als Ordner ist eine Einheit: Größe und Zeit stehen für alle ihre Dateien.
@@ -285,8 +313,9 @@ public sealed class LibraryService(LibraryDb db, IVolumeProvider volumes, IMedia
         // Fehlt etwas auf einem angeschlossenen Laufwerk, wird es nur markiert, nie gelöscht.
         var missing = known.Where(k => !seen.Contains(k.Key) && !k.Value.Missing && !movedIds.Contains(k.Value.Id)).Select(k => k.Value.Id).ToList();
         foreach (var id in missing) db.SetMissing(id, true);
+        db.MergeSameNameSeries(); // neue Folgen können unter einer anderen Schreibweise im Dateinamen gekommen sein
 
-        return new ScanResult(added, updated, unchanged, missing.Count, failures, Moved: moved, Restored: restored);
+        return new ScanResult(added, updated, unchanged, missing.Count, failures, Moved: moved, Restored: restored) { SkippedRemoved = skippedRemoved };
     }
 
     /// <summary>

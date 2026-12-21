@@ -14,6 +14,7 @@ public sealed partial class LibraryDb
             "INSERT INTO titles (kind, name, year, created_by) VALUES ($kind, $name, $year, $by) RETURNING id",
             ("$kind", kind == TitleKind.Movie ? "movie" : "series"), ("$name", name), ("$year", year), ("$by", createdBy));
         Run("INSERT OR IGNORE INTO title_keys (match_key, title_id) VALUES ($key, $id)", ("$key", key), ("$id", id));
+        _mergedInto.Remove(id); // SQLite vergibt die Nummer eines gelöschten Titels unter Umständen neu
         return id;
     }
 
@@ -48,6 +49,59 @@ public sealed partial class LibraryDb
         Run("INSERT OR IGNORE INTO collection_titles (collection_id, title_id, added_utc) SELECT collection_id, $into, added_utc FROM collection_titles WHERE title_id = $from",
             ("$into", intoId), ("$from", fromId));
         Run("DELETE FROM titles WHERE id = $from", ("$from", fromId));
+        _mergedInto[fromId] = intoId;
+    });
+
+    private readonly Dictionary<long, long> _mergedInto = new();
+
+    /// <summary>Unter welcher Nummer ein Titel jetzt steht: für offene Seiten, deren Titel inzwischen in einem anderen aufgegangen ist.</summary>
+    public long CurrentTitleId(long titleId)
+    {
+        while (_mergedInto.TryGetValue(titleId, out var into)) titleId = into;
+        return titleId;
+    }
+
+    /// <summary>
+    /// Fasst Serien mit gleichem Namen zusammen (<see cref="PosterNames.MatchKey"/>), egal aus welchen Ordnern und Dateinamen sie stammen.
+    /// Es bleibt der Titel mit eigenen Bildern oder Texten, sonst der mit den meisten Folgen; die Namensschlüssel wandern mit, spätere Scans
+    /// landen also gleich dort.
+    /// </summary>
+    /// <param name="renamedId">Die gerade umbenannte Serie: ihr neuer Name gilt, und ihre zum alten Namen geholten Angaben haben nicht Vorrang.</param>
+    /// <returns>Wie viele Titel in einem anderen aufgegangen sind.</returns>
+    public int MergeSameNameSeries(long? renamedId = null) => InTransaction(() =>
+    {
+        var series = new List<(long Id, string Name, int Videos, bool OwnData)>();
+        using (var cmd = Command("""
+            SELECT t.id, t.name, (SELECT COUNT(*) FROM videos v WHERE v.title_id = t.id),
+                   EXISTS (SELECT 1 FROM artwork a WHERE a.owner_kind = 'title' AND a.owner_id = t.id AND a.source = 'user')
+                   OR EXISTS (SELECT 1 FROM title_info i WHERE i.title_id = t.id AND i.user_edited = 1)
+            FROM titles t WHERE t.kind = 'series'
+            """))
+        using (var r = cmd.ExecuteReader())
+        {
+            while (r.Read()) series.Add((r.GetInt64(0), r.GetString(1), r.GetInt32(2), r.GetInt32(3) == 1));
+        }
+
+        var merged = 0;
+        foreach (var group in series.GroupBy(s => PosterNames.MatchKey(s.Name)).Where(g => g.Key.Length > 0 && g.Count() > 1))
+        {
+            var target = group.OrderByDescending(s => s.OwnData).ThenBy(s => s.Id == renamedId).ThenByDescending(s => s.Videos).ThenBy(s => s.Id).First();
+            var name = group.Where(s => s.Id == renamedId).Select(s => s.Name).FirstOrDefault() ?? target.Name;
+            foreach (var other in group.Where(s => s.Id != target.Id))
+            {
+                // Selbst gewählte Bilder wandern mit, soweit dem Ziel dort noch eines fehlt.
+                Run("""
+                    UPDATE artwork SET owner_id = $target
+                    WHERE owner_kind = 'title' AND owner_id = $old AND source = 'user'
+                      AND kind NOT IN (SELECT kind FROM artwork WHERE owner_kind = 'title' AND owner_id = $target AND source = 'user')
+                      AND NOT EXISTS (SELECT 1 FROM artwork b WHERE b.owner_kind = 'title' AND b.owner_id = $target AND b.kind = artwork.kind)
+                    """, ("$target", target.Id), ("$old", other.Id));
+                MergeTitles(other.Id, target.Id);
+                merged++;
+            }
+            RenameTitle(target.Id, name);
+        }
+        return merged;
     });
 
     // --- Genres --------------------------------------------------------------------------------------------

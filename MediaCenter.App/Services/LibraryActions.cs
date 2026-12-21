@@ -441,7 +441,22 @@ public static class LibraryActions
         if (moved > 0) parts.Add($"{moved} verschoben (Fortschritt und Einstellungen bleiben)");
         if (missing > 0) parts.Add($"{missing} fehlen");
         if (offline > 0) parts.Add($"{offline} Quelle(n) offline");
-        shell.ShowMessage("Scan fertig: " + string.Join(", ", parts) + ".");
+
+        // Überlappen sich Quellen, zählt jede Datei nur einmal.
+        var skipped = results.SelectMany(r => r.SkippedRemoved).Distinct(StringComparer.OrdinalIgnoreCase).Count();
+        if (skipped > 0) parts.Add($"{skipped} entfernte Datei{(skipped == 1 ? "" : "en")} übersprungen");
+        var hint = skipped > 0 ? " Zurückholen: Laufwerke → „Entfernte Einträge wieder aufnehmen“." : "";
+
+        var known = results.Select(r => r.AlreadyThere).OfType<AlreadyThere>().ToList();
+        // War alles Hinzugefügte schon da, sagt „0 neu“ nichts; dann steht nur, wo es zu finden ist.
+        if (known.Count < results.Count) shell.ShowMessage("Scan fertig: " + string.Join(", ", parts) + "." + hint);
+        foreach (var file in known.Take(3))
+        {
+            shell.ShowMessage(file.Title is { } title
+                ? $"„{file.FileName}“ ist schon in der Bibliothek als „{title}“."
+                : $"„{file.FileName}“ ist schon in der Bibliothek, noch ohne Titel (unter „Inbox“).");
+        }
+        if (known.Count > 3) shell.ShowMessage($"{known.Count - 3} weitere Dateien sind ebenfalls schon in der Bibliothek.");
 
         var failures = results.SelectMany(r => r.Failures).ToList();
         if (failures.Count > 0)

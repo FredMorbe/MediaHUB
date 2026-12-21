@@ -138,6 +138,41 @@ public sealed class RemoveFromLibraryTests : IDisposable
     }
 
     [Fact]
+    public async Task A_scan_names_the_removed_files_it_skipped()
+    {
+        await Add();
+        Assert.Empty((await _service.RescanAllAsync()).Single().Result.SkippedRemoved);
+        _db.RemoveTitle(Video("Inception").TitleId!.Value);
+
+        var result = (await _service.RescanAllAsync()).Single().Result;
+
+        Assert.Equal(Abs(@"Filme\Inception (2010).mkv"), Assert.Single(result.SkippedRemoved));
+    }
+
+    [Fact]
+    public async Task Adding_a_file_that_is_already_there_says_under_which_name()
+    {
+        await Add();
+
+        var movie = (await _service.AddFileAsync(Abs(@"Filme\Inception (2010).mkv"))).Scan.AlreadyThere;
+        var episode = (await _service.AddFileAsync(Abs(@"Serien\Test Show\Season 1\S01E02.mkv"))).Scan.AlreadyThere;
+        var inbox = (await _service.AddFileAsync(Abs(@"Filme\Heat.mkv"))).Scan.AlreadyThere;
+
+        Assert.Equal(new AlreadyThere("Inception (2010).mkv", "Inception"), movie);
+        Assert.Equal(new AlreadyThere("S01E02.mkv", "Test Show S01E02"), episode);
+        Assert.Equal(new AlreadyThere("Heat.mkv", null), inbox);
+    }
+
+    [Fact]
+    public async Task Adding_a_new_or_removed_file_does_not_call_it_already_there()
+    {
+        Assert.Null((await _service.AddFileAsync(Abs(@"Filme\Inception (2010).mkv"))).Scan.AlreadyThere);
+        _db.RemoveTitle(Video("Inception").TitleId!.Value);
+
+        Assert.Null((await _service.AddFileAsync(Abs(@"Filme\Inception (2010).mkv"))).Scan.AlreadyThere);
+    }
+
+    [Fact]
     public async Task Clearing_the_list_lets_the_next_scan_take_everything_back()
     {
         await Add();

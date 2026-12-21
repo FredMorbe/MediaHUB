@@ -49,17 +49,25 @@ public sealed class LibraryPage : UserControl
         set => s_watch[_kind] = value;
     }
 
+    // Ebenso Genre-Filter und Scrollstand: sonst landet man nach „Zurück“ wieder ganz oben.
+    private static readonly Dictionary<TitleKind, (string? Genre, bool ListOnly)> s_chip = new();
+    private static readonly Dictionary<TitleKind, double> s_scroll = new();
+
+    /// <summary>Gewähltes Genre; null = alle.</summary>
+    private string? Genre => s_chip.GetValueOrDefault(_kind).Genre;
+
+    /// <summary>Nur „Meine Liste“.</summary>
+    private bool ListOnly => s_chip.GetValueOrDefault(_kind).ListOnly;
+
     private AvailFilter Avail
     {
-        get => s_avail.GetValueOrDefault(_kind);
+        get => s_avail.GetValueOrDefault(_kind, AvailFilter.Online);
         set => s_avail[_kind] = value;
     }
 
     private readonly Button _sortButton;
     private readonly Button _watchButton;
     private readonly Button _availButton;
-    private string? _genre; // null = alle
-    private bool _listOnly; // nur „Meine Liste“
     private ToggleButton? _selectedChip;
     private bool _syncingChips;
 
@@ -117,14 +125,32 @@ public sealed class LibraryPage : UserControl
         stack.Children.Add(toolbar);
         stack.Children.Add(_grid);
 
-        Content = new ScrollViewer
+        var scroll = new ScrollViewer
         {
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             Focusable = false,
             Content = stack,
         };
+        Content = scroll;
         Fill();
+        RestoreScroll(scroll);
+    }
+
+    /// <summary>Stellt den Scrollstand vom letzten Besuch wieder her und merkt sich ab dann jede Änderung.</summary>
+    private void RestoreScroll(ScrollViewer scroll)
+    {
+        var offset = s_scroll.GetValueOrDefault(_kind);
+        void OnLoaded(object sender, RoutedEventArgs e)
+        {
+            Loaded -= OnLoaded;
+            scroll.UpdateLayout(); // erst mit fertiger Höhe lässt sich dorthin scrollen
+            scroll.ScrollToVerticalOffset(offset);
+            scroll.UpdateLayout();
+            // Erst jetzt mitschreiben, sonst überschriebe die 0 des ersten Aufbaus den gemerkten Stand.
+            scroll.ScrollChanged += (_, _) => s_scroll[_kind] = scroll.VerticalOffset;
+        }
+        Loaded += OnLoaded;
     }
 
     /// <summary>Filter: „Alle“, „Meine Liste“ (solange etwas darauf steht) und die Genres der Titel dieser Seite; ohne beides gibt es keine Filter.</summary>
@@ -133,17 +159,18 @@ public sealed class LibraryPage : UserControl
         _chips.Children.Clear();
         _selectedChip = null;
         var hasList = _model.WatchlistTitles().Any(t => t.Kind == _kind);
-        if (!hasList) _listOnly = false; // der Filter wäre leer
         var genres = _model.Titles.Where(t => t.Kind == _kind).SelectMany(t => _model.GenresOf(t.Id))
             .Distinct(StringComparer.OrdinalIgnoreCase).OrderBy(g => g, StringComparer.OrdinalIgnoreCase).ToList();
+        // Der gemerkte Filter wäre leer (Liste geleert, Genre gibt es nicht mehr): wieder alles zeigen.
+        if ((ListOnly && !hasList) || (Genre is not null && !genres.Contains(Genre, StringComparer.OrdinalIgnoreCase))) s_chip.Remove(_kind);
         if (genres.Count == 0 && !hasList) return;
 
-        _chips.Children.Add(Chip("Alle", _genre is null && !_listOnly, () => (_genre, _listOnly) = (null, false)));
-        if (hasList) _chips.Children.Add(Chip("Meine Liste", _listOnly, () => (_genre, _listOnly) = (null, true)));
+        _chips.Children.Add(Chip("Alle", Genre is null && !ListOnly, () => s_chip[_kind] = (null, false)));
+        if (hasList) _chips.Children.Add(Chip("Meine Liste", ListOnly, () => s_chip[_kind] = (null, true)));
         foreach (var genre in genres)
         {
-            var selected = !_listOnly && string.Equals(_genre, genre, StringComparison.OrdinalIgnoreCase);
-            _chips.Children.Add(Chip(genre, selected, () => (_genre, _listOnly) = (genre, false)));
+            var selected = !ListOnly && string.Equals(Genre, genre, StringComparison.OrdinalIgnoreCase);
+            _chips.Children.Add(Chip(genre, selected, () => s_chip[_kind] = (genre, false)));
         }
     }
 
@@ -244,8 +271,8 @@ public sealed class LibraryPage : UserControl
         };
         var titles = TitleOrdering.Order(
             _model.Titles.Where(t => t.Kind == _kind)
-                .Where(t => !_listOnly || _model.IsOnWatchlist(t.Id))
-                .Where(t => _genre is null || _model.GenresOf(t.Id).Contains(_genre, StringComparer.OrdinalIgnoreCase))
+                .Where(t => !ListOnly || _model.IsOnWatchlist(t.Id))
+                .Where(t => Genre is null || _model.GenresOf(t.Id).Contains(Genre, StringComparer.OrdinalIgnoreCase))
                 .Where(t => states is null || states[t.Id] == wanted)
                 .Where(t => Avail == AvailFilter.All || _model.IsOnline(t.Id) == (Avail == AvailFilter.Online)),
             Sort, _model.Ratings(), _model.Heights());
@@ -264,7 +291,9 @@ public sealed class LibraryPage : UserControl
         if (titles.Count == 0)
         {
             var what = _kind == TitleKind.Movie ? "Filme" : "Serien";
-            var filtered = _genre is not null || _listOnly || Watch != WatchFilter.All || Avail != AvailFilter.All;
+            // Ohne einen einzigen Titel liegt es nicht am Filter (Verfügbarkeit steht schon beim Start auf „Online“).
+            var filtered = _model.Titles.Any(t => t.Kind == _kind)
+                           && (Genre is not null || ListOnly || Watch != WatchFilter.All || Avail != AvailFilter.All);
             _grid.Children.Add(PageParts.EmptyState(_kind == TitleKind.Movie ? "\uE714" : "\uE7F4",
                 filtered ? $"Keine {what} in dieser Ansicht" : $"Noch keine {what}",
                 filtered ? "Setze Genre, Ansicht und Verfügbarkeit auf „Alle“, um wieder alles zu sehen." : "Füge unter „Laufwerke“ einen Ordner hinzu oder ordne Dateien aus der Inbox zu.",

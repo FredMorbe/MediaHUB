@@ -241,7 +241,7 @@ public partial class MainWindow : Window, IShell
     public void OpenTitle(long titleId)
     {
         if (_current is not null) _history.Push(_current);
-        Show(new PageEntry(() => new DetailPage(this, titleId), null));
+        Show(new PageEntry(() => new DetailPage(this, Services.Db.CurrentTitleId(titleId)), null));
     }
 
     public void OpenSearch(string? query = null)

@@ -10,6 +10,19 @@ public static class Changelog
 {
     public static IReadOnlyList<ChangelogEntry> Entries { get; } = new[]
     {
+        new ChangelogEntry("0.25.2", "21.12.2026", new[]
+        {
+            "Poster und Hintergrund: Ein ersetztes Bild erscheint sofort. Bisher zeigte die App bis zum Neustart weiter das alte.",
+            "Hinzufügen: Ist eine Datei schon in der Bibliothek, sagt die App, unter welchem Titel.",
+            "Hinzufügen und Neu scannen: Die Meldung nennt, wie viele entfernte Dateien übersprungen wurden.",
+            "Filme und Serien: „Verfügbarkeit“ steht beim Start auf „Online“. Titel von abgesteckten Laufwerken zeigt „Alle“.",
+            "Filme und Serien: Nach „Zurück“ stehen Scrollposition und Genre-Filter wieder wie vorher.",
+            "Serien: Gleichnamige Serien werden zu einer zusammengefasst, auch aus verschiedenen Ordnern und mit verschieden geschriebenen Dateinamen. Wer eine Serie auf den Namen einer anderen umbenennt, führt beide zusammen.",
+        }),
+        new ChangelogEntry("0.25.1", "17.12.2026", new[]
+        {
+            "Player: Die Bedienelemente erscheinen nur noch, wenn die Maus über dem Video bewegt wird. Bewegungen auf anderen Bildschirmen oder neben dem Fenster blenden sie nicht mehr ein.",
+        }),
         new ChangelogEntry("0.25.0", "12.12.2026", new[]
         {
             "Neuer Bereich „Umbenennen“: viele Videodateien auf einmal direkt auf dem Laufwerk umbenennen (Zeichen am Anfang oder Ende löschen, Suchen und Ersetzen, Text anfügen, nummerieren), mit Vorschau und Zurücknehmen. Untertitel und andere Begleitdateien ziehen mit; in der Bibliothek bleiben Titel und Fortschritt erhalten.",

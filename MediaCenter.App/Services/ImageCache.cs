@@ -19,6 +19,7 @@ public static class ImageCache
         var image = new BitmapImage();
         image.BeginInit();
         image.CacheOption = BitmapCacheOption.OnLoad; // Datei nicht gesperrt halten
+        image.CreateOptions = BitmapCreateOptions.IgnoreImageCache; // WPF merkt sich Bilder je Pfad; ein ersetztes Cover bliebe sonst das alte
         image.DecodePixelWidth = decodeWidth;
         image.UriSource = new Uri(path);
         image.EndInit();

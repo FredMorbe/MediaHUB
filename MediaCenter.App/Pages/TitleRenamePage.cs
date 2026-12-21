@@ -117,11 +117,13 @@ public sealed class TitleRenamePage : UserControl, IModalContent
         _busy = true;
         try
         {
-            _shell.Services.Db.RenameTitle(_title.Id, name);
-            _shell.ShowMessage($"Anzeigename geändert: {name}.");
+            var db = _shell.Services.Db;
+            db.RenameTitle(_title.Id, name);
+            var merged = _title.Kind == TitleKind.Series ? db.MergeSameNameSeries(_title.Id) : 0;
+            _shell.ShowMessage(merged > 0 ? $"„{name}“ gab es schon: Die Folgen stehen jetzt in einer Serie." : $"Anzeigename geändert: {name}.");
             // Die Online-Suche merkt sich einen Titelwechsel: mit dem neuen Namen wird nach dem fehlenden Poster neu gesucht. Lädt die Seite dahinter neu.
             await _shell.RefreshArtworkAsync();
-            Show(_shell, _title.Id); // das Fenster zeigt sonst weiter den alten Namen
+            Show(_shell, _shell.Services.Db.CurrentTitleId(_title.Id)); // das Fenster zeigt sonst weiter den alten Namen
         }
         finally
         {
