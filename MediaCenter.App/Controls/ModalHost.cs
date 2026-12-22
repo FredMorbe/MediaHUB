@@ -139,7 +139,7 @@ public sealed class ModalHost : Grid
     /// <summary>Wird ausgelöst, wenn das Modal geschlossen ist.</summary>
     public event Action? Closed;
 
-    public void Show(string kicker, string title, FrameworkElement content, ModalSize size = ModalSize.Medium, bool scroll = true, bool dismissOnScrim = false)
+    public void Show(string kicker, string title, FrameworkElement content, ModalSize size = ModalSize.Medium, bool scroll = true, bool dismissOnScrim = true)
     {
         var wasOpen = IsOpen;
         if (wasOpen) _body.Content = null;

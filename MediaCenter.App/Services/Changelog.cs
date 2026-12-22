@@ -10,6 +10,18 @@ public static class Changelog
 {
     public static IReadOnlyList<ChangelogEntry> Entries { get; } = new[]
     {
+        new ChangelogEntry("0.27.0", "22.12.2026", new[]
+        {
+            "Neuer Bereich „Genres“: Filme und Serien als Tabelle. Mehrere Titel anhaken und ihnen auf einmal Genres geben oder wegnehmen, mit Suche und den Filtern „Filme/Serien“ und „Ohne Genre“.",
+        }),
+        new ChangelogEntry("0.26.0", "22.12.2026", new[]
+        {
+            "Trailer: Der Knopf „Trailer“ spielt den Trailer jetzt in einem Fenster der App ab statt im Browser. Laufende Musik pausiert dabei, Esc schließt und beendet den Ton. „Bei YouTube öffnen“ führt weiterhin in den Browser.",
+        }),
+        new ChangelogEntry("0.25.3", "22.12.2026", new[]
+        {
+            "Fix: Ein neu hinzugekommener Film oder eine Serie bekam unter Umständen das Bild eines zusammengeführten oder entfernten Titels (Aladdin zeigte das Banner von „The Mandalorian“).",
+        }),
         new ChangelogEntry("0.25.2", "21.12.2026", new[]
         {
             "Poster und Hintergrund: Ein ersetztes Bild erscheint sofort. Bisher zeigte die App bis zum Neustart weiter das alte.",

@@ -17,6 +17,7 @@ public enum Section
     Podcasts,
     History,
     Rename,
+    Genres,
 }
 
 /// <summary>Namen der Reiter in der Navigation (Leiste und Einstellungen).</summary>
@@ -26,7 +27,7 @@ public static class SectionLabels
     public static IReadOnlyList<Section> Hideable { get; } = new[]
     {
         Section.Home, Section.Movies, Section.Series, Section.Music, Section.Radio, Section.Live, Section.Podcasts,
-        Section.Sources, Section.Rename, Section.Inbox, Section.History,
+        Section.Sources, Section.Genres, Section.Rename, Section.Inbox, Section.History,
     };
 
     public static string Of(Section section) => section switch
@@ -43,6 +44,7 @@ public static class SectionLabels
         Section.History => "Verlauf und Statistik",
         Section.Settings => "Einstellungen",
         Section.Rename => "Umbenennen",
+        Section.Genres => "Genres",
         _ => throw new ArgumentOutOfRangeException(nameof(section), section, null),
     };
 }
@@ -72,7 +74,7 @@ public interface IShell
     /// Zeigt ein Fenster über der Seite (Browser, Umbenennen, Editor …). Ein offenes Fenster wird ersetzt. Der Inhalt bringt keine eigene
     /// Überschrift und keinen Zurück-Knopf mit; Titel und Schließen-Knopf liefert das Fenster.
     /// </summary>
-    void OpenModal(string kicker, string title, System.Windows.Controls.UserControl content, ModalSize size = ModalSize.Medium, bool scroll = true, bool dismissOnScrim = false);
+    void OpenModal(string kicker, string title, System.Windows.Controls.UserControl content, ModalSize size = ModalSize.Medium, bool scroll = true, bool dismissOnScrim = true);
 
     /// <summary>Schließt das offene Fenster ohne Rückfrage.</summary>
     void CloseModal();

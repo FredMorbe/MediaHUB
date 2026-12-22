@@ -484,7 +484,7 @@ public sealed class SettingsPage : UserControl
                 },
             };
             content.Unloaded += (_, _) => cts.Cancel();
-            _shell.OpenModal("Trakt", "Mit Trakt verbinden", content, dismissOnScrim: false);
+            _shell.OpenModal("Trakt", "Mit Trakt verbinden", content);
 
             var username = await trakt.CompleteConnectAsync(code, cts.Token);
             _shell.CloseModal();

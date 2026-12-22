@@ -68,6 +68,20 @@ public sealed class SeriesMergeTests : IDisposable
     }
 
     [Fact]
+    public async Task A_new_title_that_gets_the_number_of_a_merged_one_does_not_inherit_its_pictures()
+    {
+        await Scan(@"A\Mandalorian.S01E01.mkv");
+        var gone = _db.CreateTitle(TitleKind.Series, "The Mandalorian");
+        _db.SetArtwork(ArtworkOwner.Title, gone, ArtworkKind.Landscape, ArtworkSource.Online, $"title-{gone}-landscape.jpg");
+        Assert.Equal(1, _db.MergeSameNameSeries());
+
+        var movie = _db.CreateTitle(TitleKind.Movie, "Aladdin", 1992);
+
+        Assert.Equal(gone, movie); // SQLite vergibt die Nummer des gelöschten Titels neu
+        Assert.Null(_db.GetArtwork(ArtworkOwner.Title, movie, ArtworkKind.Landscape));
+    }
+
+    [Fact]
     public async Task Series_with_different_names_and_movies_stay_apart()
     {
         await Scan(@"A\Monk.S01E01.mkv", @"B\Reacher.S01E01.mkv", @"C\Heat (1995).mkv", @"D\The Heat (1995).mkv");

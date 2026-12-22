@@ -119,7 +119,8 @@ public partial class MainWindow : Window, IShell
 
     // --- Navigation ----------------------------------------------------------------------------------------
 
-    // Symbolzeichen der Segoe-Symbolschrift: Laufwerk, Glocke, Zahnrad, Umbenennen
+    // Symbolzeichen der Segoe-Symbolschrift: Laufwerk, Glocke, Zahnrad, Umbenennen, Etikett
+    private const string GenreGlyph = "\uE8EC";
     private const string RenameGlyph = "\uE8AC";
     private const string DriveGlyph = "\uEDA2";
     private const string InboxGlyph = "\uEA8F";
@@ -132,7 +133,7 @@ public partial class MainWindow : Window, IShell
         {
             (Section.Home, NavItems, null), (Section.Movies, NavItems, null), (Section.Series, NavItems, null),
             (Section.Music, NavItems, null), (Section.Radio, NavItems, null), (Section.Live, NavItems, null), (Section.Podcasts, NavItems, null),
-            (Section.Sources, UtilItems, DriveGlyph), (Section.Rename, UtilItems, RenameGlyph), (Section.Inbox, UtilItems, InboxGlyph), (Section.History, UtilItems, HistoryGlyph), (Section.Settings, UtilItems, SettingsGlyph),
+            (Section.Sources, UtilItems, DriveGlyph), (Section.Genres, UtilItems, GenreGlyph), (Section.Rename, UtilItems, RenameGlyph), (Section.Inbox, UtilItems, InboxGlyph), (Section.History, UtilItems, HistoryGlyph), (Section.Settings, UtilItems, SettingsGlyph),
         };
         foreach (var (section, host, glyph) in items)
         {
@@ -234,6 +235,7 @@ public partial class MainWindow : Window, IShell
             Section.Sources => new SourcesPage(this),
             Section.Settings => new SettingsPage(this),
             Section.Rename => new BulkRenamePage(this),
+            Section.Genres => new GenrePage(this),
             _ => throw new ArgumentOutOfRangeException(nameof(section), section, null),
         }, section));
     }
@@ -264,7 +266,7 @@ public partial class MainWindow : Window, IShell
         Show(new PageEntry(page, null));
     }
 
-    public void OpenModal(string kicker, string title, UserControl content, ModalSize size = ModalSize.Medium, bool scroll = true, bool dismissOnScrim = false) =>
+    public void OpenModal(string kicker, string title, UserControl content, ModalSize size = ModalSize.Medium, bool scroll = true, bool dismissOnScrim = true) =>
         Modal.Show(kicker, title, content, size, scroll, dismissOnScrim);
 
     public void CloseModal() => Modal.Close();

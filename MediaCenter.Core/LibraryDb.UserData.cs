@@ -15,6 +15,8 @@ public sealed partial class LibraryDb
             ("$kind", kind == TitleKind.Movie ? "movie" : "series"), ("$name", name), ("$year", year), ("$by", createdBy));
         Run("INSERT OR IGNORE INTO title_keys (match_key, title_id) VALUES ($key, $id)", ("$key", key), ("$id", id));
         _mergedInto.Remove(id); // SQLite vergibt die Nummer eines gelöschten Titels unter Umständen neu
+        // Bilder gehören über owner_id zum Titel, ohne Fremdschlüssel: die des früheren Titels mit dieser Nummer blieben sonst am neuen hängen.
+        Run("DELETE FROM artwork WHERE owner_kind = 'title' AND owner_id = $id", ("$id", id));
         return id;
     }
 
@@ -122,6 +124,12 @@ public sealed partial class LibraryDb
     public void RemoveGenre(long titleId, string genre) => Run(
         "DELETE FROM title_genres WHERE title_id = $title AND genre_id = (SELECT id FROM genres WHERE name = $name)",
         ("$title", titleId), ("$name", genre));
+
+    /// <summary>Mehrfachauswahl: ein Genre von vielen Titeln nehmen.</summary>
+    public void RemoveGenreFromTitles(string genre, IEnumerable<long> titleIds) => InTransaction(() =>
+    {
+        foreach (var id in titleIds) RemoveGenre(id, genre);
+    });
 
     public List<string> GetGenres(long titleId)
     {

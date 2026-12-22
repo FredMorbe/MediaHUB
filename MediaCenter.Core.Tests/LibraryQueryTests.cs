@@ -80,4 +80,18 @@ public sealed class LibraryQueryTests : IDisposable
         Assert.Equal(new[] { "Drama", "Krimi" }, map[series]);
         Assert.Equal(new[] { "Drama" }, map[movie]);
     }
+
+    [Fact]
+    public async Task A_genre_is_added_to_and_removed_from_many_titles_at_once()
+    {
+        await _service.AddFolderAsync(_drive);
+        var ids = _db.GetTitles().Select(t => t.Id).ToList();
+        _db.AddGenreToTitles("Drama", ids);
+        _db.AddGenreToTitles("Krimi", ids);
+
+        _db.RemoveGenreFromTitles("drama", ids);
+
+        var map = _db.GetAllTitleGenres();
+        Assert.All(ids, id => Assert.Equal(new[] { "Krimi" }, map[id]));
+    }
 }

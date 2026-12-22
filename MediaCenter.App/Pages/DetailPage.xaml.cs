@@ -111,25 +111,15 @@ public partial class DetailPage : UserControl
         BuildTrailerButton(info.TrailerKey);
     }
 
-    /// <summary>„Trailer“ öffnet die Seite des Trailers bei YouTube im Standardbrowser; erst dann geht etwas an YouTube.</summary>
+    /// <summary>„Trailer“ spielt den Trailer in einem Fenster der App ab; erst dann geht etwas an YouTube.</summary>
     private void BuildTrailerButton(string? key)
     {
         if (key is null) return;
 
         PageParts.Compact(TrailerButton);
-        TrailerButton.ToolTip = "Trailer bei YouTube ansehen (öffnet den Browser)";
+        TrailerButton.ToolTip = "Trailer von YouTube ansehen";
         TrailerButton.Visibility = Visibility.Visible;
-        TrailerButton.Click += (_, _) =>
-        {
-            try
-            {
-                System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo($"https://www.youtube.com/watch?v={Uri.EscapeDataString(key)}") { UseShellExecute = true });
-            }
-            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
-            {
-                _shell.ShowMessage($"Der Browser lässt sich nicht öffnen: {ex.Message}", isError: true);
-            }
-        };
+        TrailerButton.Click += (_, _) => TrailerPage.Show(_shell, _title, key);
     }
 
     /// <summary>„Sammlung: Matrix“ als Link, wenn der Film in einer Sammlung steht.</summary>
